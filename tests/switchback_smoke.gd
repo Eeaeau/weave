@@ -20,6 +20,8 @@ func _run() -> void:
 	assert(OPTIONS.queue_local(self, panel.get_values()))
 	panel.free()
 	var arena := MATCH.instantiate() as WebMatch3D
+	# The gait history assertion requires full legs regardless of player preferences.
+	arena.get_node("PauseMenu/SettingsMenu").save_path = "user://switchback_smoke_defaults.cfg"
 	root.add_child(arena)
 	current_scene = arena
 	await process_frame
