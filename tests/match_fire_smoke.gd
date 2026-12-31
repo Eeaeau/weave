@@ -96,8 +96,22 @@ func _run() -> void:
 	assert(manager.teams[1].spiders[2].get("burn_turns") == 0, "Flame must be narrow")
 	assert(web.get("burning_nodes").has(str(edge.x)), "Flames must ignite own web nodes")
 	assert(decorative_web.burning_nodes.is_empty(), "Flames must not affect non-gameplay webs")
-	for burst in get_nodes_in_group("camera_focus_projectiles"):
-		burst.free()
+	var burst := get_first_node_in_group("camera_focus_projectiles") as FlameBurst3D
+	assert(burst and burst._spray.drops.size() == FlameBurst3D.DROPS)
+	for drop in burst._spray.drops:
+		assert(drop.end.x > drop.start.x and drop.end.x <= weapon.reach + 0.18)
+		assert(drop.sample(0.5).y > drop.start.lerp(drop.end, 0.5).y)
+	# The earlier burn destroyed the nearby strands. Reweave one under a drop.
+	assert(web.add_edge(edge.x, edge.y))
+	var drop_on_web := FlameBurst3D.Drop.new()
+	var strand := web.get_support_segments()[0]
+	var point: Vector3 = strand.start.lerp(strand.end, 0.5)
+	drop_on_web.end = Vector2(2, 0.06)
+	burst._stick_to_silk(drop_on_web, point - Vector3.RIGHT * 2)
+	assert(drop_on_web.stuck, "A droplet near a strand should cling to the silk")
+	burst._process(FlameBurst3D.DURATION)
+	assert(burst.is_queued_for_deletion())
+	burst.free()
 	var pending := Node3D.new()
 	pending.add_to_group("camera_focus_projectiles")
 	arena.add_child(pending)
