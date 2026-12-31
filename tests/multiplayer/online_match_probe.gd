@@ -165,7 +165,7 @@ func _play_barricade(arena: WebMatch3D, driver: Node) -> void:
 	if not await _skip_opening_wind(arena, driver):
 		return
 	if _role == "host":
-		await _wait_until(func() -> bool: return spider.debris == [1, 1])
+		await _wait_until(func() -> bool: return spider.debris == [2, 2])
 		arena.hud.get_node("Dock/Cover").pressed.emit()
 		arena.hud.get_node("Build/Material").pressed.emit()
 	if not await _wait_until(func() -> bool: return spider.silk_builder.material_index == 1):
@@ -176,7 +176,7 @@ func _play_barricade(arena: WebMatch3D, driver: Node) -> void:
 		arena.hud.get_node("Build/Confirm").pressed.emit()
 	if not await _wait_until(func() -> bool: return web.barricades.has(key)):
 		return
-	if spider.silk_amount != 2 or spider.n_remaining_actions != 0 or spider.debris != [1, 0]:
+	if spider.silk_amount != 2 or spider.n_remaining_actions != 0 or spider.debris != [2, 1]:
 		_fail("Reinforcement did not spend one silk, one twig and one action")
 		return
 	if _role == "host":

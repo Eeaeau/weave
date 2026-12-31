@@ -4,6 +4,7 @@
 [ext_resource type="Shader" uid="uid://ca8m0agtspbwp" path="res://src/features/health/health_bar_3d.gdshader" id="2_a7t7n"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_mhsc8"]
+resource_local_to_scene = true
 render_priority = 0
 shader = ExtResource("2_a7t7n")
 shader_parameter/health_color = Color(0, 0.6, 0, 1)

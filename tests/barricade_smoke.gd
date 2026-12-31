@@ -14,8 +14,19 @@ func _run() -> void:
 	root.add_child(arena)
 	current_scene = arena
 	await process_frame
+	for team in arena.get_node("MatchManager").teams:
+		for member in team.spiders:
+			assert(member.debris == [1, 1] and member._health_bar.current_health == 1.0)
 	arena.wind_event.skip_to_end()
 	var spider: PlayerSpider3D = arena.get_node("TeamA").spiders[0]
+	var other: PlayerSpider3D = arena.get_node("TeamB").spiders[0]
+	spider.health = 0.25
+	assert(spider._health_bar.current_health == 0.25 and other._health_bar.current_health == 1.0)
+	assert(spider._health_bar.mesh.material_override != other._health_bar.mesh.material_override)
+	spider.health = 1.0
+	spider.debris[0] = 0
+	assert(other.debris == [1, 1])
+	spider.debris[1] = 0
 	var web := arena.catch_webs[0]
 	spider.global_position = web.valid_nodes[0].global_position
 	var select := PlayerCommand.new()

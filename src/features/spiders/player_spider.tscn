@@ -6,6 +6,8 @@
 [ext_resource type="Texture2D" uid="uid://p482fx31sjtm" path="res://src/features/spiders/assets/arrow.svg" id="3_uju3x"]
 [ext_resource type="Script" uid="uid://dmwaqsvei8rvr" path="res://src/features/systems/hurtbox.gd" id="5_vlacf"]
 
+[ext_resource type="PackedScene" path="res://src/features/health/health_bar_3d.tscn" id="6_hp"]
+
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_6q6db"]
 radius = 0.55
 height = 3.0
@@ -35,5 +37,9 @@ metadata/_custom_type_script = "uid://dmwaqsvei8rvr"
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Hurtbox3D" index="0" unique_id=1335947700]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.28, 0)
 shape = SubResource("CapsuleShape3D_6q6db")
+
+[node name="HealthBar" parent="." index="4" instance=ExtResource("6_hp")]
+transform = Transform3D(0.58, 0, 0, 0, 0, -0.08, 0, 0.08, 0, 0, 0.8, -0.83)
+max_health = 1.0
 
 [connection signal="hurt" from="Hurtbox3D" to="." method="_on_hurtbox_3d_hurt"]

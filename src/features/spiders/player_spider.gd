@@ -17,14 +17,18 @@ const INVENTORY_LIMIT := 14 # Pass, silk and twelve carried weapons.
 @export_range(0, 20) var silk_amount: int = STARTING_SILK
 @export var webs: Array[Web3D] = []
 
-var debris := [0, 0]
+var debris := [1, 1] # Playtest supply per spider: leaf, twig.
 var remaining_movement: float = 0
 var aim_angle: float = 0
 var action_charged_time: float = 0
 var aim_arrow_offset: Vector3 = Vector3(0.75, 0, 0)
 var weapons: Array[Weapon3D]
 var selected_weapon_idx: int = 0
-var health: float = 1.0
+var health: float = 1.0:
+	set(value):
+		health = value
+		if is_node_ready():
+			_health_bar.set_health(health)
 var silk_builder: SilkBuildAction3D
 var network_controlled: bool = false
 var browsing_inventory := false
@@ -35,6 +39,7 @@ var _burn_tick_due := false
 var _burn_visual: Node3D
 var _movement_velocity := Vector3.ZERO
 
+@onready var _health_bar: HealthBar3D = $HealthBar
 @onready var selected_indicator: Sprite3D = $SelectedIndicator
 @onready var aim_arrow: Node3D = $AimingArrow
 @onready var hurtbox: Hurtbox3D = $Hurtbox3D
@@ -44,6 +49,7 @@ var _movement_velocity := Vector3.ZERO
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	super._ready()
+	_health_bar.set_health(health)
 	add_to_group("burnable_spiders")
 	aim_arrow_offset = aim_arrow.position
 	var arrow_sprite := aim_arrow.get_node("TheAimingArrow") as Sprite3D
