@@ -93,7 +93,7 @@ func setup(web: Web3D) -> void:
 
 
 func register_gait(gait: SpiderLegController3D) -> void:
-	set_process(true)
+	set_process(_web.deformation_enabled)
 	if _groups.has(gait):
 		return
 	var landings: Array[float] = []
@@ -144,11 +144,6 @@ func advance_visuals(delta: float) -> void:
 	if not is_instance_valid(_web) or model == null:
 		return
 	if not _web.deformation_enabled:
-		_restore_materials()
-		visible = false
-		_set_original_strands_visible(true)
-		_static_mesh.visible = false
-		_select_regions = false
 		return
 	_update_regions(delta)
 	_static_mesh.visible = true
@@ -163,7 +158,7 @@ func advance_visuals(delta: float) -> void:
 		if not group.view_visible:
 			continue
 		_collect_loads(gait, group, loads)
-		if local_pull_enabled:
+		if local_pull_enabled and not gait.simplified:
 			for index in range(gait._feet.size()):
 				_update_contact(gait, group, index, minf(delta, 0.05))
 		else:
@@ -253,8 +248,25 @@ func is_region_dynamic(region: int) -> bool:
 	return _active_regions.has(region)
 
 
+func refresh_motion() -> void:
+	_restore_materials()
+	_rebuild()
+
+
 func _rebuild() -> void:
 	_segments = _web.get_support_segments()
+	if not _web.deformation_enabled:
+		set_process(false)
+		visible = false
+		_active_regions.clear()
+		_surface.clear_surfaces()
+		_set_original_strands_visible(false)
+		var vertices := PackedVector3Array()
+		var normal := _web.global_basis.y.normalized()
+		for segment in _segments:
+			vertices.append_array(_strand_vertices(segment, normal))
+		_set_static_mesh(vertices)
+		return
 	_strand_segments.clear()
 	for index in range(_segments.size()):
 		var id: String = _segments[index].strand_id
@@ -438,10 +450,7 @@ func _cache_meshes() -> void:
 		var count := maxi(2, ceili(segment.start.distance_to(segment.end) / 0.12))
 		var direction: Vector3 = segment.end - segment.start
 		var side := direction.cross(normal).normalized() * _web.web_width
-		var static_part := PackedVector3Array([
-			segment.start - side, segment.start + side, segment.end - side,
-			segment.end - side, segment.start + side, segment.end + side,
-		])
+		var static_part := _strand_vertices(segment, normal)
 		patch.static.append_array(static_part)
 		patch.parts.append(static_part)
 		var first := str(segment.start.snapped(Vector3.ONE * 0.0001))
@@ -531,6 +540,21 @@ func _build_mesh() -> void:
 	arrays[Mesh.ARRAY_TEX_UV2] = spring_coordinates
 	if not vertices.is_empty():
 		_surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arrays)
+	_set_static_mesh(static_vertices)
+
+
+func _strand_vertices(segment: Dictionary, normal: Vector3) -> PackedVector3Array:
+	var direction: Vector3 = segment.end - segment.start
+	var side := direction.cross(normal).normalized() * _web.web_width
+	return PackedVector3Array([
+		segment.start - side, segment.start + side, segment.end - side,
+		segment.end - side, segment.start + side, segment.end + side,
+	])
+
+
+func _set_static_mesh(static_vertices: PackedVector3Array) -> void:
+	_static_mesh.visible = true
+	_static_material.albedo_color = _web.line_color
 	var static_surface := ArrayMesh.new()
 	if not static_vertices.is_empty():
 		var static_arrays := []

@@ -5,6 +5,7 @@ const PRECISION := 100000.0
 const INVENTORY_TYPES := [0, 1, 2, 3, 7, 8]
 const FOREST := preload("res://src/game/forest_trial.gd")
 const FOREST_START := 9
+const DEBRIS_START := 32
 const ENTRY_PATHS := [
 	"res://src/features/wind/entries/pebble.tres",
 	"res://src/features/wind/entries/rocket_launcher.tres",
@@ -13,6 +14,8 @@ const ENTRY_PATHS := [
 	"res://src/features/wind/entries/health_beetle.tres",
 	"res://src/features/wind/entries/guided_launcher.tres",
 	"res://src/features/wind/entries/flamethrower.tres",
+	"res://src/features/wind/entries/leaf.tres",
+	"res://src/features/wind/entries/twig.tres",
 ]
 
 var scenes: Array[PackedScene] = [
@@ -54,7 +57,7 @@ func capture(arena: WebMatch3D) -> Dictionary:
 			health_values.append(quantize(edge_health))
 		var cover := {}
 		for key in web.barricades:
-			cover[key] = web.barricades[key].durability
+			cover[key] = [web.barricades[key].kind, web.barricades[key].durability]
 		state.webs[str(index)] = { "edges": edge_values, "health": health_values, "cover": cover,
 			"burns": web.burning_nodes.duplicate() }
 		_capture_caught(web, index, state.caught)
@@ -66,7 +69,8 @@ func _capture_actor(spider: PlayerSpider3D) -> Dictionary:
 	for weapon in spider.weapons:
 		inventory.append(item_type(weapon))
 	return {"position": pack_vector(spider.global_position),
-		"burn": spider.burn_turns,
+		"burn": spider.burn_turns, "debris": spider.debris.duplicate(),
+		"material": spider.silk_builder.material_index,
 		"health": quantize(maxf(spider.health, 0)),
 		"movement": quantize(spider.remaining_movement), "actions": spider.n_remaining_actions,
 		"aim": quantize(spider.aim_angle), "silk": spider.silk_amount,
@@ -97,14 +101,16 @@ func item_type(item: Collectible3D) -> int:
 	for index in range(scenes.size()):
 		if scenes[index].resource_path == item.scene_file_path \
 				and (item.collectible == null or item_data[index] == item.collectible):
-			return index
+			return DEBRIS_START + index - FOREST_START if index >= FOREST_START else index
 	return -1
 
 
 func create_item(type_id: int) -> Collectible3D:
 	if _forest_type(type_id):
 		return FOREST.make_weapon(type_id - FOREST_START)
-	if type_id < 0 or type_id >= scenes.size():
+	if type_id in [DEBRIS_START, DEBRIS_START + 1]:
+		type_id = FOREST_START + type_id - DEBRIS_START
+	elif type_id < 0 or type_id >= FOREST_START:
 		return null
 	var item := scenes[type_id].instantiate() as Collectible3D
 	item.collectible = item_data[type_id]
@@ -131,15 +137,18 @@ func apply(arena: WebMatch3D, state: Dictionary) -> bool:
 		web.burning_nodes = values.burns.duplicate()
 		for key in web.barricades.keys():
 			if not values.cover.has(key):
-				web.barricades[key].damage(2)
+				web.barricades[key].damage(web.barricades[key].durability)
 		for key in values.cover:
-			if web.barricades.has(key) and web.barricades[key].durability < values.cover[key]:
-				web.barricades[key].damage(2)
-			if not web.barricades.has(key) and not web.weave_cover(key):
+			var kind: int = values.cover[key][0]
+			var health: int = values.cover[key][1]
+			if web.barricades.has(key) and (web.barricades[key].durability < health
+					or web.barricades[key].kind != kind):
+				web.barricades[key].damage(web.barricades[key].durability)
+			if not web.barricades.has(key) and not web.weave_cover(key, kind):
 				return false
 			var patch = web.barricades[key]
-			if patch.durability > values.cover[key]:
-				patch.damage(patch.durability - values.cover[key])
+			if patch.durability > health:
+				patch.damage(patch.durability - health)
 		web.refresh_burn_visuals()
 	for team_index in range(manager.teams.size()):
 		var team := manager.teams[team_index]
@@ -168,6 +177,8 @@ func _apply_actor(spider: PlayerSpider3D, values: Dictionary) -> void:
 			spider._attach_weapon(weapon)
 	spider.global_position = unpack_vector(values.position)
 	spider.health = float(values.health) / PRECISION
+	spider.debris = values.debris.duplicate()
+	spider.silk_builder.material_index = values.material
 	spider.burn_turns = values.burn
 	spider.match_finished = false
 	spider.visible = spider.health > 0
@@ -291,6 +302,11 @@ func _valid_actor(values: Dictionary) -> bool:
 	if not _valid_vector(values.get("position")) or not values.get("active") is bool \
 			or not values.get("inventory") is Array:
 		return false
+	if not values.get("debris") is Array or values.debris.size() != 2 \
+			or not _bounded_int(values.debris[0], 0, 1_000_000) \
+			or not _bounded_int(values.debris[1], 0, 1_000_000) \
+			or not _bounded_int(values.get("material"), 0, 1):
+		return false
 	var inventory: Array = values.inventory
 	if (inventory.size() < 2 or inventory.size() > PlayerSpider3D.INVENTORY_LIMIT
 			or inventory[0] != 0 or inventory[1] != 1):
@@ -346,7 +362,9 @@ func _valid_cover(value: Dictionary, web: Web3D) -> bool:
 	if not value.get("cover") is Dictionary or value.cover.size() > value.edges.size():
 		return false
 	for key in value.cover:
-		if not key is String or key.length() > 32 or not _bounded_int(value.cover[key], 1, 2):
+		if not key is String or key.length() > 32 or not value.cover[key] is Array \
+				or value.cover[key].size() != 2 or not _bounded_int(value.cover[key][0], 0, 1) \
+				or not _bounded_int(value.cover[key][1], 1, 2 + value.cover[key][0]):
 			return false
 		if web.cover_segment(key).is_empty():
 			return false
@@ -357,13 +375,17 @@ func _valid_cover(value: Dictionary, web: Web3D) -> bool:
 	return true
 
 
+func _valid_pickup(id: Variant) -> bool:
+	return _bounded_int(id, 2, FOREST_START - 1) or _bounded_int(id, DEBRIS_START, DEBRIS_START + 1)
+
+
 func _valid_caught(arena: WebMatch3D, values: Dictionary) -> bool:
 	for id in values:
 		var value: Variant = values[id]
 		if not id is String or id.is_empty() or id.length() > 48 or not value is Dictionary:
 			return false
 		if not _valid_vector(value.get("position")) \
-				or not _bounded_int(value.get("type"), 2, scenes.size() - 1) \
+				or not _valid_pickup(value.get("type")) \
 				or not _bounded_int(value.get("web"), 0, arena.catch_webs.size() - 1) \
 				or not value.get("face") is String or value.face.length() > 128:
 			return false

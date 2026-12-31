@@ -80,8 +80,8 @@ func _check_tree(map: BranchCanopy3D, camera: Camera3D) -> bool:
 			var back := visual.get_node("Background/UpperBough") as Sprite3D
 			if (visual.get_child_count() != 3 or front.global_position.z <= trunk.global_position.z
 					or back.global_position.z >= trunk.global_position.z
-					or not is_zero_approx(trunk.global_position.z)):
-				return _fail("Expected three tree depths centered on the web anchors")
+					or not is_equal_approx(trunk.global_position.z, 0.22)):
+				return _fail("Expected three tree depths with bark just ahead of silk")
 			if _world_shift(front) * x >= 0 or _world_shift(back) * x <= 0:
 				return _fail("Near and far branches should move in opposite directions")
 			var mask: Texture2D = front.material_override.get_shader_parameter("freedom")

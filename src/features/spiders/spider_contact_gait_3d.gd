@@ -16,6 +16,7 @@ extends SpiderLegController3D
 @export_range(0.0, 1.0, 0.05) var end_leg_side_lead := 0.25
 @export_range(0.0, 1.0, 0.05) var push_step_lead := 0.35
 
+var _stride_phase := 0.0
 var _clock := 0.0
 var _next_lift := 0.0
 var _next_idle_lift := 0.0
@@ -45,15 +46,65 @@ func _ready() -> void:
 	_landed.fill(-1.0)
 
 
-func _refresh_web_binding() -> void:
+func set_simplified(enabled: bool) -> void:
+	if simplified == enabled:
+		return
+	simplified = enabled
 	if is_instance_valid(_deformation):
 		_deformation.unregister_gait(self)
+		_deformation = null
+	_steps.clear()
+	_cycle = StepCycle.new()
+	_cycle.last_rig_position = _rig.global_position
+	_needs_replant.clear()
+	_forced_replacements.clear()
+	_landed.fill(-1.0)
+	_next_lift = _clock
+	_stride_phase = 0.0
+	for index in _feet.size():
+		var foot := _feet[index]
+		foot.solver.active = not enabled
+		if not foot.carried:
+			foot.marker.global_position = _rest_destination(index)
+			foot.lift_marker.transform = foot.lift_rest
+			foot.planted_anchor = _rig.to_local(foot.marker.global_position)
+			foot.strand_id = ""
+			foot.dangling = not enabled and targeting_mode == TargetingMode.WEB
+	_refresh_web_binding()
+
+
+func advance(delta: float) -> void:
+	if not simplified:
+		super.advance(delta)
+		return
+	if _weapon_carry != null:
+		_weapon_carry.advance(delta)
+	var travel := _rig.global_position - _cycle.last_rig_position
+	_cycle.last_rig_position = _rig.global_position
+	_stride_phase = fmod(_stride_phase + travel.length() * PI / minimum_stride, TAU)
+	var stride := travel.normalized() * sin(_stride_phase) * minimum_stride * 0.45
+	for index in _feet.size():
+		if not _feet[index].carried:
+			var offset := stride if index in STEP_GROUPS[0] else -stride
+			_feet[index].marker.global_position = _rest_destination(index) + offset
+
+
+func _refresh_web_binding() -> void:
 	super._refresh_web_binding()
-	_deformation = null
+	refresh_web_motion()
+
+
+func refresh_web_motion() -> void:
+	var service: Node
 	if targeting_mode == TargetingMode.WEB and is_instance_valid(support_web):
-		_deformation = support_web.get_deformation()
-		if _deformation != null:
-			_deformation.register_gait(self)
+		service = support_web.get_deformation()
+	if service == _deformation:
+		return
+	if is_instance_valid(_deformation):
+		_deformation.unregister_gait(self)
+	_deformation = service
+	if _deformation != null:
+		_deformation.register_gait(self)
 
 
 func get_deformation() -> Node:

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode unshaded, cull_disabled, depth_prepass_alpha;
 
 uniform sampler2D artwork : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D freedom : filter_linear, repeat_disable;

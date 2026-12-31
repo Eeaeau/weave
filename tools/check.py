@@ -227,6 +227,7 @@ def main() -> int:
         ("web_support_query_smoke", "WEB SUPPORT QUERY PASS:"),
         ("web_deformation_integration_smoke", "WEB DEFORMATION INTEGRATION PASS:"),
         ("menu_smoke", "MENU PASS:"),
+        ("motion_settings_smoke", "MOTION SETTINGS PASS:"),
         ("multiplayer/player_command_smoke", "PLAYER COMMAND PASS:"),
         ("multiplayer/transport_smoke", "TRANSPORT PASS:"),
         ("multiplayer/player_simulation_smoke", "PLAYER SIMULATION PASS:"),

@@ -2,6 +2,7 @@ class_name SettingsMenu
 extends Control
 ## Reusable settings panel for title and pause menus.
 
+signal motion_changed
 signal closed
 signal hints_changed(enabled: bool)
 
@@ -21,6 +22,8 @@ var _dirty := false
 var _active_section := ""
 var _last_section := "General"
 
+@onready var web_motion: CheckButton = $GeneralPage/Center/Menu/WebMotion
+@onready var simple_legs: CheckButton = $GeneralPage/Center/Menu/SimpleLegs
 @onready var hints_check: CheckButton = $GeneralPage/Center/Menu/HintsCheck
 @onready var master_slider: HSlider = $AudioPage/Center/Menu/MasterSlider
 @onready var music_slider: HSlider = $AudioPage/Center/Menu/MusicSlider
@@ -36,6 +39,10 @@ func _ready() -> void:
 	if error != OK and error != ERR_FILE_NOT_FOUND:
 		push_warning("Could not load settings: %s" % error_string(error))
 	hints_check.set_pressed_no_signal(_config.get_value("general", "show_hints", true))
+	web_motion.set_pressed_no_signal(_config.get_value("general", "web_motion", true))
+	simple_legs.set_pressed_no_signal(_config.get_value("general", "simple_legs", false))
+	web_motion.toggled.connect(_on_motion_toggled)
+	simple_legs.toggled.connect(_on_motion_toggled)
 	_load_volume("Master", master_slider)
 	_load_volume("Music", music_slider)
 	_load_volume("SFX", sfx_slider)
@@ -114,6 +121,11 @@ func _show_hub() -> void:
 	$AudioPage.visible = false
 	$Hub.visible = true
 	$Hub/Center/Menu.get_node(_last_section + "Button").grab_focus()
+
+
+func _on_motion_toggled(_enabled: bool) -> void:
+	_dirty = true
+	motion_changed.emit()
 
 
 func _on_hints_toggled(enabled: bool) -> void:
@@ -241,6 +253,8 @@ func _on_fps_limit_selected(index: int) -> void:
 
 
 func _save() -> void:
+	_config.set_value("general", "web_motion", web_motion.button_pressed)
+	_config.set_value("general", "simple_legs", simple_legs.button_pressed)
 	_config.set_value("general", "show_hints", hints_check.button_pressed)
 	_config.set_value("audio", "Master", master_slider.value)
 	_config.set_value("audio", "Music", music_slider.value)

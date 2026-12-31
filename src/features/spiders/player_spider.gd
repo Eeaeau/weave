@@ -3,6 +3,7 @@
 class_name PlayerSpider3D
 extends BaseSpider3D
 
+const DEBRIS := preload("res://src/features/collectibles/debris.gd")
 const AIM_SPEED: float = 3.0
 const MOVE_SPEED: float = 0.95
 const SILK_CAPACITY: int = 5
@@ -16,6 +17,7 @@ const INVENTORY_LIMIT := 14 # Pass, silk and twelve carried weapons.
 @export_range(0, 20) var silk_amount: int = STARTING_SILK
 @export var webs: Array[Web3D] = []
 
+var debris := [0, 0]
 var remaining_movement: float = 0
 var aim_angle: float = 0
 var action_charged_time: float = 0
@@ -201,6 +203,10 @@ func _use_tool(intent: PlayerCommand.Intent) -> void:
 			if silk_builder.cover_mode != (intent == PlayerCommand.Intent.COVER):
 				silk_builder.toggle_cover()
 			silk_builder.update_preview()
+		PlayerCommand.Intent.MATERIAL:
+			if selected_weapon_idx == 1 and silk_builder.cover_mode:
+				silk_builder.material_index = 1 - silk_builder.material_index
+				silk_builder.update_preview()
 		PlayerCommand.Intent.BUILD:
 			if selected_weapon_idx == 1:
 				silk_builder.try_build_selected_silk()
@@ -337,8 +343,11 @@ func is_done() -> bool:
 
 
 func pick_up(collectible: Collectible3D) -> bool:
-	if is_dead() or match_finished:
+	if is_dead() or match_finished or (collectible is DEBRIS and not is_active):
 		return false
+	if collectible is DEBRIS:
+		debris[collectible.kind] += 1
+		return true
 	if collectible.collectible is InsectData:
 		var insect_data := collectible.collectible as InsectData
 		silk_amount = mini(get_silk_capacity(), silk_amount + insect_data.silk_amount)

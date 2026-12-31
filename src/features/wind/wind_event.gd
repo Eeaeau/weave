@@ -25,6 +25,8 @@ signal group_planned(round_number: int, descriptions: Array)
 	preload("res://src/features/wind/entries/health_beetle.tres"),
 	preload("res://src/features/wind/entries/flamethrower.tres"),
 	preload("res://src/features/wind/entries/guided_launcher.tres"),
+	preload("res://src/features/wind/entries/leaf.tres"),
+	preload("res://src/features/wind/entries/twig.tres"),
 ]
 
 var is_active: bool = false

@@ -17,6 +17,7 @@ func _run() -> void:
 	arena.wind_event.skip_to_end()
 	var spider: PlayerSpider3D = arena.get_node("TeamA").spiders[0]
 	var web := arena.catch_webs[0]
+	spider.global_position = web.valid_nodes[0].global_position
 	var select := PlayerCommand.new()
 	select.selection = 1
 	spider.simulate(0.0, select)
@@ -26,17 +27,37 @@ func _run() -> void:
 	var original := tool.cover_edge
 	tool.cycle_silk_target(1)
 	assert(original != tool.cover_edge)
-	var key := tool.cover_edge
+	var key := "0:2"
+	var corner := spider.global_position
+	spider.global_position = corner.lerp(web.valid_nodes[1].global_position, 0.5)
+	tool.update_preview()
+	assert(tool.cover_edge == "0:1" and tool.nearby_edges().size() == 1)
+	spider.global_position = corner.lerp(web.valid_nodes[2].global_position, 0.5)
+	tool.update_preview()
+	assert(tool.cover_edge == key and tool.nearby_edges().size() == 1)
 	spider.silk_amount = 1
 	assert(not tool.try_build_selected_silk() and spider.n_remaining_actions == 1)
-	spider.silk_amount = 3
+	var codec := MatchState.new()
+	for id in [32, 33]:
+		var debris := codec.create_item(id)
+		arena.add_child(debris)
+		assert(codec.item_type(debris) == id)
+		debris._area_entered(spider.hurtbox)
+	spider.global_position += Vector3.UP * 40
+	assert(not tool.try_build_selected_silk())
+	assert(spider.debris == [1, 1] and spider.n_remaining_actions == 1)
+	tool.update_preview()
+	assert(tool.cover_edge.is_empty() and not tool._sheet.visible)
+	spider.global_position -= Vector3.UP * 40
+	tool.update_preview()
+	spider.silk_amount = 2
 	var release := PlayerCommand.new()
 	release.action_released = true
 	spider.simulate(0.0, release)
 	assert(spider.silk_amount == 1 and spider.n_remaining_actions == 0)
 	assert(web.barricades.has(key) and not web.weave_cover(key))
 	assert(arena.get_node("TeamB").spiders[0].silk_builder.build_web.barricades.has(key))
-	var codec := MatchState.new()
+	assert(spider.debris == [0, 1])
 	var saved := codec.capture(arena)
 	var invalid := saved.duplicate(true)
 	invalid.webs["0"].cover[key] = 3
@@ -70,7 +91,11 @@ func _run() -> void:
 	assert(web.barricades[key].durability == 1)
 	arena.get_node("MatchManager").new_round_started.emit()
 	assert(web.barricades.is_empty())
-	assert(web.weave_cover(key))
+	assert(web.weave_cover(key, 1))
+	assert(web.barricades[key].durability == 3)
+	var twig := codec.capture(arena)
+	assert(codec.apply(arena, saved) and web.barricades[key].kind == 0)
+	assert(codec.apply(arena, twig) and web.barricades[key].kind == 1)
 	var nodes := key.split(":")
 	web.remove_edge(int(nodes[0]), int(nodes[1]))
 	assert(web.barricades.is_empty() and not web.weave_cover(key))

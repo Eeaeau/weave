@@ -107,10 +107,14 @@ layout_mode = 2
 button_pressed = true
 text = "Show scene hints"
 
-[node name="Description" type="Label" parent="GeneralPage/Center/Menu"]
+[node name="WebMotion" type="CheckButton" parent="GeneralPage/Center/Menu"]
 layout_mode = 2
-text = "Add game-specific preferences here as needed."
-horizontal_alignment = 1
+button_pressed = true
+text = "Web physics and animations"
+
+[node name="SimpleLegs" type="CheckButton" parent="GeneralPage/Center/Menu"]
+layout_mode = 2
+text = "Simplified spider legs"
 
 [node name="BackButton" type="Button" parent="GeneralPage/Center/Menu"]
 custom_minimum_size = Vector2(360, 48)

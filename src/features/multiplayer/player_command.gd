@@ -5,6 +5,7 @@ enum Intent {
 	NONE,
 	STRAND,
 	COVER,
+	MATERIAL,
 	BUILD,
 	PASS,
 }

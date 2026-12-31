@@ -20,6 +20,7 @@ var _target_marker_template: Sprite3D
 var _source_marker: Sprite3D
 var _sources: Array[int] = []
 var _source_web: Web3D
+var material_index := 0
 var cover_mode := false
 var cover_edge := ""
 var _sheet: MeshInstance3D
@@ -95,13 +96,24 @@ func toggle_cover() -> void:
 	cover_edge = ""
 	hide_preview()
 	if cover_mode:
+		if spider.debris[material_index] == 0 and spider.debris[1 - material_index] > 0:
+			material_index = 1 - material_index
 		_choose_edge(0)
+
+
+func nearby_edges() -> Array[String]:
+	if not is_instance_valid(build_web):
+		return []
+	var pos: Vector3 = spider.global_position
+	if absf(build_web.to_local(pos).y) > MAX_WEB_PLANE_DISTANCE:
+		return []
+	return build_web.available_cover_edges(Vector2(pos.x, pos.y), VERTEX_INTERACTION_DISTANCE)
 
 
 func _choose_edge(step: int) -> void:
 	if not is_instance_valid(build_web) or network_replica:
 		return
-	var keys := build_web.available_cover_edges()
+	var keys := nearby_edges()
 	if keys.is_empty():
 		cover_edge = ""
 		return
@@ -143,9 +155,11 @@ func try_build_selected_silk() -> bool:
 		return false
 	if cover_mode:
 		if (not spider.is_active or spider.n_remaining_actions < 1
-				or spider.silk_amount < COVER.COST
-				or not is_instance_valid(build_web) or not build_web.weave_cover(cover_edge)):
+				or spider.silk_amount < COVER.COST or spider.debris[material_index] < 1
+				or cover_edge not in nearby_edges()
+				or not build_web.weave_cover(cover_edge, material_index)):
 			return false
+		spider.debris[material_index] -= 1
 		spider.silk_amount -= COVER.COST
 		spider.n_remaining_actions -= 1
 		cancel_selection()
@@ -276,15 +290,14 @@ func _update_cover_preview() -> void:
 	hide_preview()
 	if spider.n_remaining_actions < 1 or not is_instance_valid(build_web):
 		return
-	if not build_web.has_cover_edge(cover_edge) or build_web.barricades.has(cover_edge):
-		_choose_edge(0)
+	_choose_edge(0)
 	if not build_web.has_cover_edge(cover_edge) or build_web.barricades.has(cover_edge):
 		return
 	if not _sheet:
 		_sheet = COVER.new()
 		add_child(_sheet)
-	if _sheet.edge_key != cover_edge:
-		_sheet.configure(build_web, cover_edge, true)
+	if _sheet.edge_key != cover_edge or _sheet.kind != material_index:
+		_sheet.configure(build_web, cover_edge, true, material_index)
 	_sheet.show()
 
 

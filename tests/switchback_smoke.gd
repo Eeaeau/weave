@@ -25,7 +25,7 @@ func _run() -> void:
 	await process_frame
 	arena.wind_event.skip_to_end()
 	assert(arena.map_id == "switchback")
-	assert(get_nodes_in_group("switchback_cover").size() == 3)
+	assert(get_nodes_in_group("projectile_blockers").is_empty())
 	var manager := arena.get_node("MatchManager") as MatchManager
 	arena.wind_event._path_random.seed = 42
 	for i in 2:
@@ -54,8 +54,7 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	var guide := arena.get_node("AimGuide")
-	assert(guide._blocked)
-	var expected: Vector3 = guide._dots[-1]
+	assert(not guide._blocked and not guide._dots.is_empty())
 	var camera := arena.get_node("BranchCanopy/ParallaxCamera") as ActionCamera3D
 	assert(camera._resolve_focus_request().kind == "aim")
 	weapon.fire(actor.aim_angle, actor.shot_power())
@@ -63,7 +62,7 @@ func _run() -> void:
 	var impacts := []
 	shot.impacted.connect(func(point: Vector3) -> void: impacts.append(point))
 	await create_timer(1.0).timeout
-	assert(not impacts.is_empty() and expected.distance_to(impacts[0]) < 1.0)
+	assert(impacts.is_empty(), "Decorative branches must not block a rocket")
 	var walker := manager.teams[1].spiders[0]
 	assert(not walker._gait.history.is_empty())
 	walker.network_controlled = true
@@ -94,7 +93,7 @@ func _check_bridge(manager: MatchManager) -> void:
 	var right := manager.teams[1].spiders[1]
 	var branches := web.get_parent().get_parent()
 	var a := web.valid_nodes.find(branches.get_node("LeftBranch/WebAnchors/Spur"))
-	var b := web.valid_nodes.find(branches.get_node("RightBranch/WebAnchors/Anchor20"))
+	var b := web.valid_nodes.find(branches.get_node("RightBranch/WebAnchors/LowerSpur"))
 	var start := web.valid_nodes[a].global_position
 	var end := web.valid_nodes[b].global_position
 	var middle := start.lerp(end, 0.5)

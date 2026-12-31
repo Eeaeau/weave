@@ -40,6 +40,8 @@ func _ready() -> void:
 		web.add_to_group("gameplay_webs")
 		$MatchManager.new_round_started.connect(web.weather_cover)
 	$MatchManager.match_finished.connect($GameOverMenu.show_result)
+	pause_settings.motion_changed.connect(_apply_motion_settings)
+	_apply_motion_settings()
 	hud.set_show_hints(pause_settings.hints_check.button_pressed)
 	pause_settings.hints_changed.connect(hud.set_show_hints)
 	wind_event.item_contact.connect(_on_item_contact)
@@ -56,6 +58,16 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_stop_audio(self)
+
+
+func _apply_motion_settings() -> void:
+	for web in catch_webs:
+		web.deformation_enabled = pause_settings.web_motion.button_pressed
+	for team: Team in $MatchManager.teams:
+		for spider in team.spiders:
+			var gait := spider.get_node("SpiderRig/LegController") as SpiderContactGait3D
+			gait.refresh_web_motion()
+			gait.set_simplified(pause_settings.simple_legs.button_pressed)
 
 
 func _stop_audio(node: Node) -> void:

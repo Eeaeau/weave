@@ -20,7 +20,13 @@ const HEALTH_BAR_SCENE := preload("res://src/features/health/health_bar_3d.tscn"
 
 ## Direct Marker3D children of this container become available web vertices.
 @export_node_path("Node3D") var anchor_container_path: NodePath
-@export var deformation_enabled := true
+@export var deformation_enabled := true:
+	set(value):
+		if deformation_enabled == value:
+			return
+		deformation_enabled = value
+		if is_node_ready() and not Engine.is_editor_hint():
+			_refresh_motion()
 # ============================================================
 # Edges
 # ============================================================
@@ -132,6 +138,17 @@ func _process(_delta: float) -> void:
 		rebuild()
 
 
+func _refresh_motion() -> void:
+	if is_instance_valid(_deformation):
+		_deformation.refresh_motion()
+	if is_instance_valid(_loose_threads):
+		var broken: bool = _loose_threads.get_connection_count() > 0
+		_loose_threads.set_process(deformation_enabled and broken)
+	for child in get_children():
+		if not deformation_enabled and child.has_method("stop_cover_motion"):
+			child.stop_cover_motion()
+
+
 func get_deformation() -> Node:
 	if Engine.is_editor_hint() or not deformation_enabled:
 		return null
@@ -236,7 +253,7 @@ func rebuild() -> void:
 
 	if valid_nodes.size() < 2:
 		for patch in barricades.values():
-			patch.damage(2)
+			patch.damage(patch.durability)
 		geometry_changed.emit()
 		return
 
@@ -319,7 +336,7 @@ func rebuild() -> void:
 
 	for key in barricades.keys():
 		if not has_cover_edge(key):
-			barricades[key].damage(2)
+			barricades[key].damage(barricades[key].durability)
 	geometry_changed.emit()
 
 
@@ -351,8 +368,7 @@ func cover_segment(key: String) -> PackedVector2Array:
 		return []
 	var start := _node_global_position_2d(a)
 	var end := _node_global_position_2d(b)
-	var delta := end - start
-	if is_zero_approx(delta.y) or absf(delta.x) > absf(delta.y):
+	if start.is_equal_approx(end):
 		return []
 	return [start, end]
 
@@ -364,22 +380,26 @@ func has_cover_edge(key: String) -> bool:
 	return has_edge(int(ids[0]), int(ids[1]))
 
 
-func available_cover_edges() -> Array[String]:
+func available_cover_edges(point: Vector2, reach: float) -> Array[String]:
 	var keys: Array[String] = []
 	for edge in edges:
 		var key := _edge_key(edge.x, edge.y)
-		if not barricades.has(key) and not cover_segment(key).is_empty():
+		var line := cover_segment(key)
+		if barricades.has(key) or line.is_empty():
+			continue
+		var closest := Geometry2D.get_closest_point_to_segment(point, line[0], line[1])
+		if point.distance_to(closest) <= reach:
 			keys.append(key)
 	keys.sort()
 	return keys
 
 
-func weave_cover(key: String) -> bool:
-	if not has_cover_edge(key) or barricades.has(key):
+func weave_cover(key: String, kind := 0) -> bool:
+	if kind not in [0, 1] or not has_cover_edge(key) or barricades.has(key):
 		return false
 	var patch := preload("res://src/features/web/silk_barricade.gd").new()
 	add_child(patch)
-	patch.configure(self, key)
+	patch.configure(self, key, false, kind)
 	barricades[key] = patch
 	return true
 
@@ -1059,3 +1079,5 @@ func _synchronize_loose_threads() -> void:
 		if is_instance_valid(a) and is_instance_valid(b):
 			connections[_edge_key(edge.x, edge.y)] = { "a": a, "b": b }
 	_loose_threads.call("synchronize", connections)
+	if not deformation_enabled:
+		_loose_threads.set_process(false)

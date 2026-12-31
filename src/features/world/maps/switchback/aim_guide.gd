@@ -1,5 +1,5 @@
 extends Node2D
-## Preview the launch arc and terrain only. Actors and temporary silk can intercept it sooner.
+## Trace the arc against visible cover. Spiders can intercept shots sooner.
 
 const PEBBLE := preload("res://src/features/collectibles/weapons/pebble_projectile.tscn")
 const ROCKET := preload("res://src/features/collectibles/weapons/rocket_projectile.tscn")
@@ -14,8 +14,7 @@ var _blocked := false
 func _ready() -> void:
 	for scene in [PEBBLE, ROCKET]:
 		var shot := scene.instantiate() as Projectile3D
-		var shape := shot.hitbox.get_node("CollisionShape3D") as CollisionShape3D
-		_stats[scene] = { "speed": shot.launch_speed_multiplier, "shape": shape.shape,
+		_stats[scene] = { "speed": shot.launch_speed_multiplier,
 			"grace": shot.launch_ally_grace_distance, "floor": shot.despawn_below_y }
 		shot.free()
 
@@ -35,12 +34,7 @@ func _physics_process(_delta: float) -> void:
 	var stats: Dictionary = _stats[weapon.projectile_scene]
 	var origin := spider.global_position + spider.projectile_spawn_offset
 	var velocity := Projectile3D.launch_velocity(spider.aim_angle, spider.shot_power(), stats.speed)
-	var space := spider.get_world_3d().direct_space_state
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = stats.shape
-	query.collision_mask = 16
-	query.collide_with_areas = true
-	query.collide_with_bodies = false
+	var barriers := get_tree().get_nodes_in_group("silk_cover")
 	var last := origin
 	for i in range(1, 61):
 		var time := i * 0.075
@@ -48,11 +42,11 @@ func _physics_process(_delta: float) -> void:
 		if point.y < stats.floor:
 			break
 		if point.distance_to(origin) >= stats.grace:
-			query.transform = Transform3D(Basis.IDENTITY, last)
-			query.motion = point - last
-			var sweep := space.cast_motion(query)
-			if sweep[0] < 1.0:
-				_dots.append(last.lerp(point, sweep[0]))
+			var fraction := 1.0
+			for barrier in barriers:
+				fraction = minf(fraction, barrier.crossing(last, point))
+			if fraction < 1.0:
+				_dots.append(last.lerp(point, fraction))
 				_blocked = true
 				break
 			_dots.append(point)

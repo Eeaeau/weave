@@ -62,6 +62,8 @@ func _process(_delta: float) -> void:
 
 func _setup_tree(branch: Node3D) -> void:
 	var visual := branch.get_node("BranchVisual")
+	# Draw solid bark just ahead of the silk plane, behind the spiders.
+	visual.get_node("WebGround").position.z = 0.11
 	var trunk := visual.get_node("WebGround/Trunk") as Sprite3D
 	var mask := Image.create_empty(MASK_SIZE.x, MASK_SIZE.y, false, Image.FORMAT_L8)
 	mask.fill(Color.WHITE)
@@ -72,10 +74,8 @@ func _setup_tree(branch: Node3D) -> void:
 	var freedom := ImageTexture.create_from_image(mask)
 	for layer in visual.get_children():
 		for sprite: Sprite3D in layer.get_children():
-			if layer.name == &"WebGround" and sprite != trunk:
-				continue
 			var ink := _tree_material(sprite, freedom)
-			if sprite != trunk:
+			if layer.name != &"WebGround":
 				_moving_cards.append(sprite)
 			if sprite.has_meta("contact"):
 				var anchor := branch.get_node("WebAnchors/" + str(sprite.get_meta("contact")))

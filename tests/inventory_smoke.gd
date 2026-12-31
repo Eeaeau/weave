@@ -51,6 +51,15 @@ func _run() -> void:
 	await process_frame
 	assert(not hud.inventory_open() and actor.selected_weapon_idx == 11)
 	assert(actor.n_remaining_actions == 1)
+	_key(KEY_I)
+	await process_frame
+	assert(hud.inventory_open() and hud._tiles[9].has_focus())
+	_key(KEY_RIGHT)
+	await process_frame
+	assert(hud._tiles[10].has_focus())
+	_key(KEY_ENTER)
+	await process_frame
+	assert(not hud.inventory_open() and actor.selected_weapon_idx == 12)
 	var right := InputEventMouseButton.new()
 	right.button_index = MOUSE_BUTTON_RIGHT
 	right.pressed = true
@@ -64,11 +73,11 @@ func _run() -> void:
 	Input.action_release("action")
 	await process_frame
 	await process_frame
-	assert(actor.n_remaining_actions == 1 and actor.selected_weapon_idx == 11)
+	assert(actor.n_remaining_actions == 1 and actor.selected_weapon_idx == 12)
 	_click(hud.get_node("Dock/Strand"))
 	await process_frame
 	assert(actor.selected_weapon_idx == 1 and not actor.silk_builder.cover_mode)
-	_click(hud.get_node("Dock/Cover"))
+	_click(hud.get_node("Build/Toggle"))
 	await process_frame
 	assert(actor.silk_builder.cover_mode)
 	_click(hud.get_node("Build/Cancel"))
@@ -99,5 +108,14 @@ func _click(button: Button) -> void:
 	for down in [true, false]:
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.position = button.get_global_rect().get_center()
+		event.pressed = down
+		root.push_input(event, true)
+
+
+func _key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	for down in [true, false]:
 		event.pressed = down
 		root.push_input(event, true)

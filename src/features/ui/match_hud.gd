@@ -1,6 +1,6 @@
 class_name MatchHud
 extends CanvasLayer
-## Route mouse actions through the same actor and network authority as key presses.
+## Keep match controls at the screen edges and show only relevant shortcuts.
 
 const FOREST := preload("res://src/game/forest_trial.gd")
 const INK := Color("23212a")
@@ -25,8 +25,9 @@ var _keys := {}
 @onready var fuel_label: Label = $RocketFuel/Content/Label
 @onready var status: Label = $Tips/Status
 @onready var _bag: Panel = $Bag
-@onready var _dock: Panel = $Dock
+@onready var _dock: Control = $Dock
 @onready var _build: Panel = $Build
+@onready var _tools: Panel = $Dock/Tools
 @onready var _buttons := [$Dock/Bag, $Dock/Pass, $Dock/Strand, $Dock/Cover]
 
 
@@ -39,6 +40,10 @@ func _ready() -> void:
 	$Dock/Strand.pressed.connect(_intent.bind(PlayerCommand.Intent.STRAND))
 	$Dock/Cover.pressed.connect(_intent.bind(PlayerCommand.Intent.COVER))
 	$Dock/Pass.pressed.connect(_intent.bind(PlayerCommand.Intent.PASS))
+	var picker := preload("res://src/features/ui/reinforcement_picker.gd").new()
+	_build.add_child(picker)
+	picker.pressed.connect(_intent.bind(PlayerCommand.Intent.MATERIAL))
+	$Build/Toggle.pressed.connect(_toggle_build)
 	$Dock/Pass.tooltip_text = "End this spider’s action and move to the next spider."
 	$Dock/Bag.tooltip_text = "Right-click anywhere to open your weapons."
 	$Build/Confirm.pressed.connect(_intent.bind(PlayerCommand.Intent.BUILD))
@@ -63,10 +68,12 @@ func _process(_delta: float) -> void:
 	var acting := _can_act()
 	if not acting and inventory_open():
 		close_inventory()
-	_dock.visible = is_instance_valid(_actor) and not wind_waiting and not _manager.finished
+	_dock.visible = is_instance_valid(_actor) and not wind_waiting and not _manager.finished \
+		and not inventory_open() and not _manager.has_pending_attacks()
 	_build.visible = acting and _selected == 1 and not inventory_open()
+	_tools.visible = acting and not _build.visible
 	for button in _buttons:
-		button.disabled = not acting or inventory_open()
+		button.visible = _tools.visible
 	_update_status()
 
 
@@ -127,6 +134,11 @@ func _intent(value: PlayerCommand.Intent) -> void:
 	_send(command)
 
 
+func _toggle_build() -> void:
+	_intent(PlayerCommand.Intent.STRAND if _actor.silk_builder.cover_mode
+		else PlayerCommand.Intent.COVER)
+
+
 func _cycle(direction: int) -> void:
 	var command := PlayerCommand.new()
 	command.cycle = direction
@@ -153,6 +165,12 @@ func toggle_inventory() -> void:
 		_actor.browsing_inventory = true
 		_fill_inventory()
 		_bag.show()
+		_focus_tile()
+
+
+func _focus_tile() -> void:
+	if not _tiles.is_empty():
+		_tiles[maxi(0, _selected - 2)].grab_focus()
 
 
 func close_inventory() -> void:
@@ -185,78 +203,83 @@ func set_wind_waiting(waiting: bool) -> void:
 
 func _refresh_keys() -> void:
 	for action in ["inventory", "pass_spider", "select_2", "action", "skip_wind",
-			"cycle_silk_target_next", "cancel_silk_build", "aim_left", "aim_right",
-			"select_3", "select_4", "select_5", "move_up", "move_left", "move_down", "move_right"]:
+			"cycle_silk_target_previous", "cycle_silk_target_next",
+			"cancel_silk_build", "aim_left", "aim_right",
+			"select_3", "select_4", "select_5"]:
 		_keys[action] = ""
 		for event in InputMap.action_get_events(action):
 			if event is InputEventKey:
 				var code: Key = event.physical_keycode if event.physical_keycode else event.keycode
 				_keys[action] = OS.get_keycode_string(code)
 				break
-	$Dock/Pass.text = "Pass spider\n[ " + _keys.pass_spider + " ]"
-	$Dock/Strand.text = "Strand  [" + _keys.select_2 + "]\n1 silk"
-	$Dock/Cover.text = "Barricade\n2 silk"
-	$Build/Cancel.text = "Cancel  " + _keys.cancel_silk_build
+	$Dock/Pass.text = "[%s] Pass" % _keys.pass_spider
+	$Dock/Strand.text = "[%s] Strand" % _keys.select_2
+	$Dock/Cover.text = "Reinforce"
+	$Dock/Bag.text = "[%s] Inventory" % _keys.inventory
+	$Build/Cancel.text = "[%s] Cancel" % _keys.cancel_silk_build
+	$Build/Previous.text = "%s  ‹" % _keys.cycle_silk_target_previous
+	$Build/Next.text = "›  %s" % _keys.cycle_silk_target_next
 
 
 func _update_status() -> void:
 	if not is_node_ready():
 		return
-	$Tips.visible = (show_hints or _selected == 1 or wind_waiting) \
-		and not inventory_open() and (not _manager or not _manager.finished)
-	var title := "Move   ·   %s%s%s%s" % [
-		_keys.move_up, _keys.move_left, _keys.move_down, _keys.move_right]
-	var hint := "Right-click for weapons   ·   %s or %s to pass this spider" % [
-		_keys.pass_spider, _keys.action]
+	var hint := ""
 	if wind_waiting:
-		title = "Wind incoming"
-		hint = _keys.skip_wind + "   Skip wind"
+		hint = "[%s] Skip wind" % _keys.skip_wind
 	elif rocket_fuel.visible:
-		title = "Guided flight"
-		hint = _keys.aim_left + " / " + _keys.aim_right + "   Steer"
+		hint = "%s / %s   Steer" % [_keys.aim_left, _keys.aim_right]
 	elif _manager and _manager.has_pending_attacks():
-		title = "Action in progress"
-		hint = "Waiting for the shot to land."
 		var shot := get_tree().get_first_node_in_group("camera_focus_projectiles")
 		if shot and shot.scene_file_path.ends_with("/caterpillar.tscn"):
-			hint = _keys.action + "   Detonate the caterpillar"
+			hint = "[%s] Detonate" % _keys.action
 	elif is_instance_valid(_actor) and _actor.network_controlled and not _can_act():
-		title = _team
-		hint = "Waiting for the other player."
+		hint = "Other player’s turn"
 	elif _selected == 1:
-		var tool := _actor.silk_builder
-		title = "Side cover   ·   2 silk" if tool.cover_mode else "Build a strand   ·   1 silk"
-		if tool.is_bridge_selected():
-			title = "Connect webs   ·   1 silk"
-		hint = _build_hint(tool)
+		hint = _build_hint(_actor.silk_builder)
 	elif _selected >= 2 and _selected < _items.size() and is_instance_valid(_items[_selected]):
-		title = _item_name(_items[_selected])
-		hint = "%s / %s aim   ·   Hold %s, release to fire" % [
-			_keys.aim_left, _keys.aim_right, _keys.action]
-	$Tips/Title.text = title
+		hint = _item_name(_items[_selected])
+		if show_hints:
+			hint += "   ·   %s/%s aim   ·   Hold %s" % [
+				_keys.aim_left, _keys.aim_right, _keys.action]
 	status.text = hint
+	$Tips.visible = not hint.is_empty() and not inventory_open() \
+		and (not _manager or not _manager.finished)
+	if $Tips.visible:
+		var width := status.get_minimum_size().x + 24
+		$Tips.offset_left = -14 - width
+		$Tips.offset_top = -88 if _dock.visible else -45
+		$Tips.offset_bottom = $Tips.offset_top + 30
+		status.size.x = width - 20
 
 
 func _build_hint(tool: SilkBuildAction3D) -> String:
-	var enough := _actor.silk_amount >= (2 if tool.cover_mode else 1)
+	$Build/Material.refresh(tool, _actor.debris)
+	var enough := _actor.silk_amount >= 1
+	var missing: bool = tool.cover_mode and _actor.debris[tool.material_index] < 1
 	var target := not tool.cover_edge.is_empty() if tool.cover_mode \
 		else not tool.silk_target_indices.is_empty()
-	$Build/Confirm.disabled = not enough or not target
-	$Build/Confirm.text = ("Weave  " if tool.cover_mode else "Build  ") + _keys.action
+	var action := "Weave" if tool.cover_mode else "Build"
 	if tool.is_bridge_selected():
-		$Build/Confirm.text = "Bridge  " + _keys.action
-	$Build/Previous.disabled = not target
-	$Build/Next.disabled = not target
+		action = "Bridge"
+	$Build/Toggle.text = "[%s] %s" % [_keys.select_2, "Strand" if tool.cover_mode else "Cover"]
+	$Build/Confirm.disabled = missing or not enough or not target
+	$Build/Confirm.text = "[%s] %s" % [_keys.action, action]
+	var can_cycle := tool.nearby_edges().size() > 1 if tool.cover_mode else target
+	$Build/Previous.disabled = not can_cycle
+	$Build/Next.disabled = not can_cycle
 	if not enough:
-		return "Collect a silk moth to refill your silk."
+		return "Collect a silk moth to refill silk"
 	if not target:
 		if tool.cover_mode:
-			return "Build an upright or steep strand first."
-		if not tool._source_marker.visible:
-			return "No open connections on this web."
-		return "Move to the gold ring, then choose where to attach the strand."
-	return "%s cycle %s   ·   %s build   ·   %s cancel" % [_keys.cycle_silk_target_next,
-		"side strands" if tool.cover_mode else "anchors", _keys.action, _keys.cancel_silk_build]
+			return "Move onto an unreinforced strand"
+		return "Move to the gold ring" if tool._source_marker.visible else "No open connections"
+	if tool.cover_mode:
+		if missing:
+			return "Collect debris or switch material"
+		var material := "Leaf   ·   2 hits" if tool.material_index == 0 else "Twig   ·   3 hits"
+		return material + "   ·   1 silk"
+	return "Connect webs   ·   1 silk" if action == "Bridge" else "Strand   ·   1 silk"
 
 
 func update_energy(energy: float) -> void:
@@ -268,7 +291,7 @@ func update_team_label(text: String) -> void:
 
 
 func update_actions_remaining(n: int) -> void:
-	$Dock/Action.text = "READY   ·   1 ACTION" if n > 0 else "ACTION USED"
+	$Dock/Team.modulate = Color.WHITE if n > 0 else Color.LIGHT_GRAY
 
 
 func update_silk(amount: int, capacity: int) -> void:
@@ -282,16 +305,9 @@ func update_weapon(weapons: Array[Weapon3D], selected_weapon_idx: int) -> void:
 	if changed:
 		_items = weapons.duplicate()
 		_selected = selected_weapon_idx
-		var count := weapons.size() - 2
-		var suffix := "weapon" if count == 1 else "weapons"
-		$Dock/Bag.text = "Inventory  [%s]\n%d %s" % [_keys.inventory, count, suffix]
-		var weapon := weapons[_selected]
-		weapon.show_icon($Dock/Equipped)
-		$Dock/Held.text = "Move / pass" if _selected == 0 else _item_name(weapon)
 		if inventory_open():
 			_fill_inventory()
-	if _selected == 1 and is_instance_valid(_actor):
-		$Dock/Held.text = "Barricade" if _actor.silk_builder.cover_mode else "Strand"
+			_focus_tile()
 
 
 func _item_name(weapon: Weapon3D) -> String:
@@ -326,11 +342,10 @@ func _fill_inventory() -> void:
 	_bag.offset_bottom = height * 0.5
 	$Bag/Grid.size.y = rows * 109
 	$Bag/Info.position.y = height - 72
-	$Bag/Title.text = "Spider %d    ·    Inventory     %d of %d" % [
-		_number, count, PlayerSpider3D.INVENTORY_LIMIT - 2]
-	$Bag/Info.text = "Click a weapon to equip it. Right-click or Esc to close."
+	$Bag/Title.text = "Inventory   %d/%d" % [count, PlayerSpider3D.INVENTORY_LIMIT - 2]
+	$Bag/Info.text = "Arrow keys to browse   ·   Enter to equip   ·   Esc to close"
 	if count == 0:
-		$Bag/Info.text = "No weapons yet. Move over an item caught in your web to collect it."
+		$Bag/Info.text = "No weapons yet. Move over an item caught in the web to collect it."
 	for index in range(2, _items.size()):
 		_add_tile(index)
 
@@ -339,7 +354,9 @@ func _add_tile(index: int) -> void:
 	var item := _items[index]
 	var tile := Button.new()
 	tile.custom_minimum_size = Vector2(160, 101)
-	tile.focus_mode = Control.FOCUS_NONE
+	tile.focus_mode = Control.FOCUS_ALL
+	tile.focus_entered.connect(_describe.bind(index))
+	tile.add_theme_stylebox_override("focus", _box(MINT))
 	tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	tile.add_theme_stylebox_override("normal", _box(GOLD if index == _selected else CREAM))
 	tile.add_theme_stylebox_override("hover", _box(MINT))
@@ -386,20 +403,26 @@ func _style() -> void:
 	panel.set_border_width_all(1)
 	panel.shadow_color = Color("140e1040")
 	panel.shadow_size = 6
-	for control in [_dock, _bag, _build, $Tips, rocket_fuel]:
+	for control in [_bag, rocket_fuel]:
 		control.add_theme_stylebox_override("panel", panel)
-	for button in [$Dock/Bag, $Dock/Strand, $Dock/Cover, $Dock/Pass, $Build/Previous,
-			$Build/Next, $Build/Confirm, $Build/Cancel, $Bag/Close]:
-		var color := MINT if button in [$Dock/Strand, $Dock/Cover] else GOLD
-		if button in [$Dock/Pass, $Build/Cancel, $Bag/Close]:
-			color = Color("ead7c5")
+	var strip := _box(Color("201d26dc"))
+	strip.set_corner_radius_all(8)
+	for control in [$Dock/Vitals, $Dock/Tools, _build, $Tips]:
+		control.add_theme_stylebox_override("panel", strip)
+	var empty := StyleBoxEmpty.new()
+	for button in _buttons + [$Build/Previous, $Build/Next, $Build/Confirm,
+			$Build/Cancel, $Build/Toggle, $Bag/Close]:
+		var color := CREAM
+		if button in [$Dock/Bag, $Build/Confirm]:
+			color = GOLD
+		elif button in [$Dock/Strand, $Dock/Cover, $Build/Toggle]:
+			color = MINT
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		button.add_theme_stylebox_override("normal", _box(color))
-		button.add_theme_stylebox_override("hover", _box(color.lightened(0.3)))
-		button.add_theme_stylebox_override("pressed", _box(color.darkened(0.16)))
-		button.add_theme_stylebox_override("disabled", _box(Color("49454c")))
-		for state in ["font_color", "font_hover_color", "font_pressed_color"]:
-			button.add_theme_color_override(state, INK)
+		button.add_theme_stylebox_override("normal", empty)
+		button.add_theme_stylebox_override("hover", _box(Color("ffffff22")))
+		button.add_theme_stylebox_override("pressed", _box(Color("ffffff40")))
+		button.add_theme_color_override("font_color", color)
+		button.add_theme_color_override("font_disabled_color", Color("aaa5aa"))
 	for bar in [$Dock/Thread, $Dock/Energy, fuel_bar]:
 		bar.add_theme_stylebox_override("background", _box(Color("514c52")))
 		bar.add_theme_stylebox_override("fill", _box(MINT if bar == $Dock/Thread else GOLD))

@@ -43,6 +43,7 @@ const STEP_GROUPS := [[0, 3, 4, 7], [1, 2, 5, 6]]
 @export_range(0.5, 1.0, 0.01) var maximum_reach_ratio := 0.98
 @export_range(1.0, 20.0, 0.5) var joint_turn_speed := 8.0
 
+var simplified := false
 var _skeleton: Skeleton3D
 var _rig: Node3D
 var _visual_pose: VisualPose
@@ -92,7 +93,7 @@ func _initialize_foot(targets: Node, foot_name: String) -> void:
 
 
 func _refresh_web_binding() -> void:
-	if targeting_mode != TargetingMode.WEB:
+	if simplified or targeting_mode != TargetingMode.WEB:
 		_disconnect_web()
 		return
 	if support_web == null or not is_instance_valid(support_web):

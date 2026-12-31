@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/features/collectibles/collectible.tscn" id="1"]
+[ext_resource type="Script" path="res://src/features/collectibles/debris.gd" id="2"]
+[ext_resource type="Texture2D" path="res://src/features/collectibles/weapons/forest/leaf.svg" id="3"]
+
+[node name="Leaf" instance=ExtResource("1")]
+script = ExtResource("2")
+kind = 0
+
+[node name="Art" type="Sprite3D" parent="."]
+texture = ExtResource("3")
+pixel_size = 0.0027
+rotation = Vector3(0, 0, 0.55)

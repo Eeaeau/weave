@@ -1,10 +1,15 @@
 extends MeshInstance3D
 ## Temporary side cover woven along a single strand.
 
-const COST := 2
-const STRENGTH := 2
+const COST := 1
+const ART := [
+	preload("res://src/features/collectibles/weapons/forest/leaf.svg"),
+	preload("res://src/features/world/maps/switchback/fork.svg"),
+]
 
-var durability := STRENGTH
+var kind := 0
+var durability := 2
+var _art := Sprite3D.new()
 var edge_key := ""
 var _web: Web3D
 var _segment := PackedVector2Array()
@@ -14,7 +19,9 @@ var _pips: Label3D
 var _spring: Tween
 
 
-func configure(web: Web3D, key: String, preview := false) -> void:
+func configure(web: Web3D, key: String, preview := false, material_index := 0) -> void:
+	kind = material_index
+	durability = 2 + kind
 	_web = web
 	edge_key = key
 	_preview = preview
@@ -22,6 +29,17 @@ func configure(web: Web3D, key: String, preview := false) -> void:
 	global_transform = Transform3D.IDENTITY
 	_segment = web.cover_segment(key)
 	_center = _segment[0].lerp(_segment[1], 0.5)
+	if not _art.get_parent():
+		add_child(_art)
+	_art.texture = ART[kind]
+	_art.position = Vector3(_center.x, _center.y, 0.14)
+	var axis := _segment[1] - _segment[0]
+	_art.rotation.z = axis.angle() - (PI / 2 if kind == 0 else 0.0)
+	_art.pixel_size = 1.0
+	var dimensions := Vector2(1.15, axis.length()) if kind == 0 else Vector2(axis.length(), 0.9)
+	var factor := dimensions / _art.texture.get_size()
+	_art.scale = Vector3(factor.x, factor.y, 1)
+	_art.modulate.a = 0.55 if preview else 1.0
 	if not preview:
 		add_to_group("silk_cover")
 		_pips = Label3D.new()
@@ -59,7 +77,16 @@ func burn(origin: Vector3, forward: Vector2, reach: float, width: float) -> void
 	var pair := Geometry2D.get_closest_points_between_segments(
 		start, start + forward * reach, _segment[0], _segment[1])
 	if pair[0].distance_to(pair[1]) <= width:
-		damage(STRENGTH)
+		damage(2)
+
+
+func stop_cover_motion() -> void:
+	if _spring:
+		_spring.kill()
+	if durability == 0:
+		queue_free()
+	else:
+		_weave(0.0)
 
 
 func damage(amount := 1, push := Vector2.DOWN) -> void:
@@ -72,11 +99,19 @@ func damage(amount := 1, push := Vector2.DOWN) -> void:
 		_web.barricades.erase(edge_key)
 		remove_from_group("silk_cover")
 		_pips.hide()
-		var tear := create_tween()
-		tear.tween_property(material_override, "albedo_color:a", 0.0, 0.18)
-		tear.tween_callback(queue_free)
+		if not _web.deformation_enabled:
+			queue_free()
+			return
+		_spring = create_tween()
+		_spring.tween_property(material_override, "albedo_color:a", 0.0, 0.18)
+		_spring.parallel().tween_property(_art, "position:y", _center.y - 1.2, 0.35)
+		_spring.parallel().tween_property(_art, "rotation:z", _art.rotation.z + 0.9, 0.35)
+		_spring.parallel().tween_property(_art, "modulate:a", 0.0, 0.35)
+		_spring.tween_callback(queue_free)
 		return
 	_weave(0.0)
+	if not _web.deformation_enabled:
+		return
 	_spring = create_tween()
 	_spring.tween_method(_weave.bind(push), 0.0, 0.38, 0.08)
 	_spring.tween_method(_weave.bind(push), 0.38, 0.0, 0.32).set_trans(Tween.TRANS_BACK)
@@ -95,7 +130,8 @@ func _weave(stretch: float, push := Vector2.DOWN) -> void:
 	if _preview:
 		ink = Color("63ffda")
 	else:
-		_pips.text = "● ○" if worn else "● ●"
+		_pips.text = "●".repeat(durability) + "○".repeat(2 + kind - durability)
+		_art.modulate = Color("ffad71") if worn else Color.WHITE
 		_pips.modulate = ink
 	var axis := _segment[1] - _segment[0]
 	var normal := axis.orthogonal().normalized()
@@ -106,11 +142,11 @@ func _weave(stretch: float, push := Vector2.DOWN) -> void:
 		var t := float(i) / count
 		var bow := sin(PI * t)
 		var middle := _segment[0] + axis * t + push * stretch * bow
-		var half_width := normal * (0.045 + 0.14 * bow)
+		var half_width := normal * (0.055 + (0.40 if kind == 0 else 0.13) * bow)
 		left.append(middle - half_width)
 		right.append(middle + half_width)
 	canvas.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	var fill := Color(ink, 0.22 if worn else 0.55)
+	var fill := Color(ink, 0.08 if worn else 0.14)
 	for i in count + 1:
 		_vertex(canvas, left[i], fill)
 		_vertex(canvas, right[i], fill)

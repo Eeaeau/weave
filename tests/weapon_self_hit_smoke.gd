@@ -32,7 +32,7 @@ func _run() -> void:
 	if not await _check_rocket_depth_hits():
 		quit(1)
 		return
-	if not await _check_rocket_hits_web_anchor():
+	if not await _check_rocket_clears_web_anchor():
 		quit(1)
 		return
 	await create_timer(0.5).timeout
@@ -143,14 +143,14 @@ func _check_direct_hit(projectile_scene: PackedScene, depth: float = 0.0) -> boo
 	return true
 
 
-func _check_rocket_hits_web_anchor() -> bool:
+func _check_rocket_clears_web_anchor() -> bool:
 	var branch := BRANCH_WEB_SCENE.instantiate() as Node3D
 	root.add_child(branch)
 	var anchors := branch.get_node("WebAnchors") as Node3D
-	var all_targets := true
+	var clear_anchors := true
 	for child in anchors.get_children():
-		if child is Marker3D and child.get_node_or_null("ProjectileHitbox") == null:
-			all_targets = false
+		if child is Marker3D and child.has_node("ProjectileHitbox"):
+			clear_anchors = false
 	var anchor := anchors.get_node("Anchor01") as Marker3D
 	var target := anchor.get_node_or_null("ProjectileHitbox") as Area3D
 	var web := branch.get_node("StartingWeb") as Web3D
@@ -171,8 +171,8 @@ func _check_rocket_hits_web_anchor() -> bool:
 	if is_instance_valid(rocket):
 		rocket.free()
 	branch.free()
-	if not all_targets or not has_target or not exploded or health_after >= health_before:
-		return _fail("A rocket must hit a web anchor, explode, and damage its strands")
+	if not clear_anchors or has_target or exploded or health_after != health_before:
+		return _fail("A rocket must pass through decorative anchors without damaging strands")
 	return await _check_anchor_launch_grace()
 
 

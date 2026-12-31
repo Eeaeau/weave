@@ -47,8 +47,8 @@ func _process(_delta: float) -> void:
 
 
 func _configure_match() -> void:
-	if _role != "host" or _scenario not in ["combat", "silk", "pickups", "fire", "fire-leave",
-			"guided-host", "guided-guest", "forest"]:
+	if _role != "host" or _scenario not in ["combat", "silk", "pickups", "barricade", "fire",
+			"fire-leave", "guided-host", "guided-guest", "forest"]:
 		return
 	var arena := get_tree().current_scene as WebMatch3D
 	if arena == null:
@@ -63,8 +63,8 @@ func _configure_match() -> void:
 	if _scenario.begins_with("fire"):
 		_configure_fire(arena, shooter)
 		return
-	if _scenario == "pickups":
-		_configure_pickups(arena)
+	if _scenario in ["pickups", "barricade"]:
+		_configure_pickups(arena, shooter)
 		return
 	if _scenario == "silk":
 		var anchor := arena.get_node("BranchCanopy/Branches/LeftBranch/WebAnchors/Spur")
@@ -165,9 +165,10 @@ func _play_barricade(arena: WebMatch3D, driver: Node) -> void:
 	if not await _skip_opening_wind(arena, driver):
 		return
 	if _role == "host":
-		arena.get_node("MatchManager").refresh_hud()
+		await _wait_until(func() -> bool: return spider.debris == [1, 1])
 		arena.hud.get_node("Dock/Cover").pressed.emit()
-	if not await _wait_until(func() -> bool: return spider.silk_builder.cover_mode):
+		arena.hud.get_node("Build/Material").pressed.emit()
+	if not await _wait_until(func() -> bool: return spider.silk_builder.material_index == 1):
 		return
 	var key := spider.silk_builder.cover_edge
 	if _role == "host":
@@ -175,13 +176,13 @@ func _play_barricade(arena: WebMatch3D, driver: Node) -> void:
 		arena.hud.get_node("Build/Confirm").pressed.emit()
 	if not await _wait_until(func() -> bool: return web.barricades.has(key)):
 		return
-	if spider.silk_amount != 1 or spider.n_remaining_actions != 0:
-		_fail("Barricade did not spend two silk and one action")
+	if spider.silk_amount != 2 or spider.n_remaining_actions != 0 or spider.debris != [1, 0]:
+		_fail("Reinforcement did not spend one silk, one twig and one action")
 		return
 	if _role == "host":
 		await get_tree().create_timer(0.3).timeout
 		web.barricades[key].damage()
-	if not await _wait_until(func() -> bool: return web.barricades[key].durability == 1):
+	if not await _wait_until(func() -> bool: return web.barricades[key].durability == 2):
 		return
 	if _role == "host" and not await _wait_until(_outcomes_acknowledged.bind(driver)):
 		return
@@ -545,18 +546,21 @@ func _fail(reason: String) -> void:
 	get_tree().quit.call_deferred(1)
 
 
-func _configure_pickups(arena: WebMatch3D) -> void:
-	for team in [arena.get_node("TeamA"), arena.get_node("TeamB")]:
+func _configure_pickups(arena: WebMatch3D, shooter: PlayerSpider3D) -> void:
+	var web := arena.catch_webs[0]
+	if _scenario == "barricade":
+		shooter.global_position = web.valid_nodes[0].global_position + Vector3(-0.2, 0.2, 0)
+	for team in arena.get_node("MatchManager").teams if _scenario == "pickups" else []:
 		for spider in team.spiders:
 			spider.webs.clear()
 			spider.global_position += Vector3.UP * 50.0
 			spider.silk_amount = 0
 	arena.wind_event.group_planned.connect(func(_round: int, descriptions: Array) -> void:
 		for index in range(descriptions.size()):
-			var contact := Vector3(100, 100, 0)
-			if index < 2:
-				contact = _catch_center(arena.catch_webs[0], index)
-			descriptions[index].entry = 2 if index != 1 else 1
+			var cover := _scenario == "barricade"
+			var contact := shooter.global_position if cover else _catch_center(web, index)
+			descriptions[index].entry = ([7, 8, 2] if cover else [2, 1, 2])[index]
+			contact = Vector3(100, 100, 0) if index == 2 else contact
 			descriptions[index].side = index % 2
 			descriptions[index].duration = 1.0
 			descriptions[index].path = PackedVector3Array([

@@ -67,7 +67,7 @@ func _process(_delta: float) -> void:
 		_resolve_rig()
 	var deforming := (_gait != null and _gait.has_method("get_deformation")
 		and _gait.get_deformation() != null)
-	if _pose_dirty or deforming:
+	if _pose_dirty or deforming or (_gait != null and _gait.simplified):
 		_queue_redraw()
 
 
@@ -115,7 +115,7 @@ func _resolve_rig() -> bool:
 
 
 func _on_skeleton_updated() -> void:
-	if is_inside_tree():
+	if is_inside_tree() and (_gait == null or not _gait.simplified):
 		_capture_pose()
 		_queue_redraw()
 
@@ -186,10 +186,18 @@ func _rebuild() -> void:
 
 func _collect_leg_points(leg_index: int) -> PackedVector3Array:
 	_tip_contact = {}
-	var points := _posed_legs[leg_index].duplicate()
+	var points: PackedVector3Array
 	var target_name: String = LEG_SPECS[leg_index][3]
 	var foot_target := _foot_targets.get_node_or_null(target_name) as Node3D
-	if foot_target != null:
+	if _gait != null and _gait.simplified:
+		var index := _gait.FOOT_NAMES.find(target_name)
+		var hip := to_local(_gait.get_leg_origin(index))
+		var tip := to_local(foot_target.global_position)
+		var bend := Vector3.RIGHT * signf(hip.x) * hip.distance_to(tip) * 0.16
+		points = PackedVector3Array([hip, hip.lerp(tip, 0.5) + bend, tip])
+	else:
+		points = _posed_legs[leg_index].duplicate()
+	if foot_target != null and (_gait == null or not _gait.simplified):
 		var end := to_global(points[-1])
 		var length := _tip_lengths[leg_index] * _skeleton.global_basis.y.length()
 		points.append(to_local(end.move_toward(foot_target.global_position, length)))
