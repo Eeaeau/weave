@@ -318,7 +318,7 @@ func rebuild() -> void:
 	_create_edge_health_bars()
 
 	for key in barricades.keys():
-		if not has_catch_face(key):
+		if not has_cover_edge(key):
 			barricades[key].damage(2)
 	geometry_changed.emit()
 
@@ -340,18 +340,42 @@ func has_catch_face(face_key: String) -> bool:
 	return _catch_regions.has(face_key)
 
 
-func face_outline(key: String) -> PackedVector2Array:
-	return _catch_regions.get(key, PackedVector2Array())
+## Both peers derive the same side walls from the web's XY anchors.
+func cover_segment(key: String) -> PackedVector2Array:
+	var ids := key.split(":")
+	if ids.size() != 2 or not ids[0].is_valid_int() or not ids[1].is_valid_int():
+		return []
+	var a := int(ids[0])
+	var b := int(ids[1])
+	if a < 0 or a >= b or b >= valid_nodes.size() or key != _edge_key(a, b):
+		return []
+	var start := _node_global_position_2d(a)
+	var end := _node_global_position_2d(b)
+	var delta := end - start
+	if is_zero_approx(delta.y) or absf(delta.x) > absf(delta.y):
+		return []
+	return [start, end]
 
 
-func available_faces() -> Array:
-	var keys := _catch_regions.keys().filter(func(key): return not barricades.has(key))
+func has_cover_edge(key: String) -> bool:
+	if cover_segment(key).is_empty():
+		return false
+	var ids := key.split(":")
+	return has_edge(int(ids[0]), int(ids[1]))
+
+
+func available_cover_edges() -> Array[String]:
+	var keys: Array[String] = []
+	for edge in edges:
+		var key := _edge_key(edge.x, edge.y)
+		if not barricades.has(key) and not cover_segment(key).is_empty():
+			keys.append(key)
 	keys.sort()
 	return keys
 
 
 func weave_cover(key: String) -> bool:
-	if not has_catch_face(key) or barricades.has(key):
+	if not has_cover_edge(key) or barricades.has(key):
 		return false
 	var patch := preload("res://src/features/web/silk_barricade.gd").new()
 	add_child(patch)

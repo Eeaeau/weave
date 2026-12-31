@@ -170,7 +170,7 @@ func _play_barricade(arena: WebMatch3D, driver: Node) -> void:
 		arena.hud.get_node("Dock/Cover").pressed.emit()
 	if not await _wait_until(func() -> bool: return spider.silk_builder.cover_mode):
 		return
-	var key := spider.silk_builder.cover_face
+	var key := spider.silk_builder.cover_edge
 	if _role == "host":
 		await get_tree().create_timer(0.3).timeout
 		arena.hud.get_node("Build/Confirm").pressed.emit()

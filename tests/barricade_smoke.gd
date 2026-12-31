@@ -23,10 +23,10 @@ func _run() -> void:
 	spider.simulate(0.0, select)
 	var tool := spider.silk_builder
 	assert(tool.cover_mode and tool._sheet.is_visible_in_tree())
-	var original := tool.cover_face
+	var original := tool.cover_edge
 	tool.cycle_silk_target(1)
-	assert(original != tool.cover_face)
-	var key := tool.cover_face
+	assert(original != tool.cover_edge)
+	var key := tool.cover_edge
 	spider.silk_amount = 1
 	assert(not tool.try_build_selected_silk() and spider.n_remaining_actions == 1)
 	spider.silk_amount = 3
@@ -42,8 +42,17 @@ func _run() -> void:
 	invalid.webs["0"].cover[key] = 3
 	assert(not codec.apply(arena, invalid))
 	var center: Vector2 = web.barricades[key]._center
-	var inside := Vector3(center.x, center.y, 0.2)
-	var outside := inside + Vector3.LEFT * 12
+	var middle := Vector3(center.x, center.y, 0.2)
+	var inside := middle + Vector3.RIGHT
+	var outside := middle + Vector3.LEFT * 12
+	var wall = web.barricades[key]
+	assert(is_inf(wall.crossing(middle + Vector3.UP, middle + Vector3.DOWN)))
+	assert(is_inf(wall.crossing(middle + Vector3.DOWN, middle + Vector3.UP)))
+	assert(is_inf(wall.crossing(outside + Vector3.UP * 100, inside + Vector3.UP * 100)))
+	assert(is_equal_approx(wall.crossing(inside, outside), 1.0 / 13))
+	invalid = saved.duplicate(true)
+	invalid.webs["0"].cover = { "0:1:2": 2 }
+	assert(not codec.apply(arena, invalid))
 	_fire(arena, PEBBLE, outside, inside)
 	assert(web.barricades[key].durability == 1)
 	assert(codec.apply(arena, saved) and web.barricades[key].durability == 2)

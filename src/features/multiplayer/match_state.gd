@@ -72,7 +72,7 @@ func _capture_actor(spider: PlayerSpider3D) -> Dictionary:
 		"aim": quantize(spider.aim_angle), "silk": spider.silk_amount,
 		"selected": spider.selected_weapon_idx, "active": spider.is_active, "inventory": inventory,
 		"build": {"source": spider.silk_builder.silk_source_index,
-			"cover_mode": spider.silk_builder.cover_mode, "face": spider.silk_builder.cover_face,
+			"cover_mode": spider.silk_builder.cover_mode, "edge": spider.silk_builder.cover_edge,
 			"targets": spider.silk_builder.silk_target_indices.duplicate(),
 			"selected": spider.silk_builder.selected_silk_target_index}}
 
@@ -181,7 +181,7 @@ func _apply_actor(spider: PlayerSpider3D, values: Dictionary) -> void:
 	spider.select_weapon(values.selected)
 	var builder := spider.silk_builder
 	builder.cover_mode = values.build.cover_mode
-	builder.cover_face = values.build.face
+	builder.cover_edge = values.build.edge
 	builder.silk_source_index = values.build.source
 	builder.silk_source_web = builder.owned_web if values.build.source >= 0 else null
 	builder.silk_target_indices.assign(values.build.targets)
@@ -266,7 +266,7 @@ func _valid_actors(manager: MatchManager, state: Dictionary) -> bool:
 
 func _valid_build(value: Variant, web: Web3D) -> bool:
 	if not value is Dictionary or web == null or not value.get("cover_mode") is bool \
-			or not value.get("face") is String or value.face.length() > 32:
+			or not value.get("edge") is String or value.edge.length() > 32:
 		return false
 	var limit := web.valid_nodes.size() - 1
 	if not _bounded_int(value.get("source"), -1, limit) \
@@ -348,17 +348,12 @@ func _valid_cover(value: Dictionary, web: Web3D) -> bool:
 	for key in value.cover:
 		if not key is String or key.length() > 32 or not _bounded_int(value.cover[key], 1, 2):
 			return false
-		var ids: Array[int] = []
-		for part in key.split(":"):
-			ids.append(int(part))
-		if ids.size() != 3 or ids[0] >= ids[1] or ids[1] >= ids[2] \
-				or key != "%d:%d:%d" % [ids[0], ids[1], ids[2]]:
+		if web.cover_segment(key).is_empty():
 			return false
-		if ids[0] < 0 or ids[2] >= web.valid_nodes.size() or absf(web.polygon_area(ids)) <= 0.00001:
+		var ids: PackedStringArray = key.split(":")
+		var pair := [int(ids[0]), int(ids[1])]
+		if not value.edges.has(pair) and not value.edges.has([pair[1], pair[0]]):
 			return false
-		for i in 3:
-			if not (value.edges.has([ids[i], ids[i - 1]]) or value.edges.has([ids[i - 1], ids[i]])):
-				return false
 	return true
 
 

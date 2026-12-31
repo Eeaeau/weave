@@ -1,13 +1,13 @@
 extends MeshInstance3D
-## The same curved outline drives both the woven sheet and projectile interception.
+## Temporary side cover woven along a single strand.
 
 const COST := 2
 const STRENGTH := 2
 
 var durability := STRENGTH
-var face := ""
+var edge_key := ""
 var _web: Web3D
-var _outline := PackedVector2Array()
+var _segment := PackedVector2Array()
 var _center := Vector2.ZERO
 var _preview := false
 var _pips: Label3D
@@ -16,18 +16,12 @@ var _spring: Tween
 
 func configure(web: Web3D, key: String, preview := false) -> void:
 	_web = web
-	face = key
+	edge_key = key
 	_preview = preview
 	top_level = true
 	global_transform = Transform3D.IDENTITY
-	_outline.clear()
-	_center = Vector2.ZERO
-	for point in web.face_outline(key):
-		var pos := web.to_global(Vector3(point.x, 0, point.y))
-		var xy := Vector2(pos.x, pos.y)
-		_outline.append(xy)
-		_center += xy
-	_center /= _outline.size()
+	_segment = web.cover_segment(key)
+	_center = _segment[0].lerp(_segment[1], 0.5)
 	if not preview:
 		add_to_group("silk_cover")
 		_pips = Label3D.new()
@@ -53,28 +47,19 @@ func configure(web: Web3D, key: String, preview := false) -> void:
 func crossing(start: Vector3, end: Vector3) -> float:
 	var a := Vector2(start.x, start.y)
 	var b := Vector2(end.x, end.y)
-	if durability <= 0 or a.is_equal_approx(b):
+	var motion := b - a
+	if durability <= 0 or a.is_equal_approx(b) or absf(motion.x) < absf(motion.y):
 		return INF
-	var nearest := INF
-	for i in _outline.size():
-		var hit = Geometry2D.segment_intersects_segment(a, b, _outline[i - 1], _outline[i])
-		if hit != null:
-			nearest = minf(nearest, a.distance_to(hit) / a.distance_to(b))
-	return nearest
+	var hit = Geometry2D.segment_intersects_segment(a, b, _segment[0], _segment[1])
+	return INF if hit == null else a.distance_to(hit) / motion.length()
 
 
 func burn(origin: Vector3, forward: Vector2, reach: float, width: float) -> void:
 	var start := Vector2(origin.x, origin.y)
-	var end := start + forward * reach
-	if Geometry2D.is_point_in_polygon(start, _outline):
+	var pair := Geometry2D.get_closest_points_between_segments(
+		start, start + forward * reach, _segment[0], _segment[1])
+	if pair[0].distance_to(pair[1]) <= width:
 		damage(STRENGTH)
-		return
-	for i in _outline.size():
-		var pair := Geometry2D.get_closest_points_between_segments(
-			start, end, _outline[i - 1], _outline[i])
-		if pair[0].distance_to(pair[1]) <= width:
-			damage(STRENGTH)
-			return
 
 
 func damage(amount := 1, push := Vector2.DOWN) -> void:
@@ -84,7 +69,7 @@ func damage(amount := 1, push := Vector2.DOWN) -> void:
 	if _spring:
 		_spring.kill()
 	if durability == 0:
-		_web.barricades.erase(face)
+		_web.barricades.erase(edge_key)
 		remove_from_group("silk_cover")
 		_pips.hide()
 		var tear := create_tween()
@@ -105,7 +90,6 @@ func _vertex(canvas: ImmediateMesh, point: Vector2, color: Color) -> void:
 func _weave(stretch: float, push := Vector2.DOWN) -> void:
 	var canvas := mesh as ImmediateMesh
 	canvas.clear_surfaces()
-	var center := _center + push * stretch
 	var worn := durability == 1
 	var ink := Color("ffcd83") if worn else Color("fff8e4")
 	if _preview:
@@ -113,30 +97,33 @@ func _weave(stretch: float, push := Vector2.DOWN) -> void:
 	else:
 		_pips.text = "● ○" if worn else "● ●"
 		_pips.modulate = ink
-	canvas.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	var fill := Color(ink, 0.32 if _preview else (0.16 if worn else 0.39))
-	for i in _outline.size():
-		if worn and i % 4 == 0:
-			continue
-		_vertex(canvas, center, fill)
-		_vertex(canvas, _outline[i - 1], fill)
-		_vertex(canvas, _outline[i], fill)
+	var axis := _segment[1] - _segment[0]
+	var normal := axis.orthogonal().normalized()
+	var count := maxi(4, ceili(axis.length() / 0.26))
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for i in count + 1:
+		var t := float(i) / count
+		var bow := sin(PI * t)
+		var middle := _segment[0] + axis * t + push * stretch * bow
+		var half_width := normal * (0.045 + 0.14 * bow)
+		left.append(middle - half_width)
+		right.append(middle + half_width)
+	canvas.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var fill := Color(ink, 0.22 if worn else 0.55)
+	for i in count + 1:
+		_vertex(canvas, left[i], fill)
+		_vertex(canvas, right[i], fill)
 	canvas.surface_end()
 	canvas.surface_begin(Mesh.PRIMITIVE_LINES)
-	var count := _outline.size()
 	for i in count:
-		_vertex(canvas, _outline[i - 1], ink)
-		_vertex(canvas, _outline[i], ink)
-		if _preview:
-			continue
-		# Interleave opposing strands, leaving gaps as the silk frays.
-		for j in (2 if worn else 6):
-			var a := _outline[i].lerp(_outline[i - 1], j / 6.0)
-			var b := _outline[(i + count / 2 + j - 3) % count]
-			var bend := a.lerp(b, 0.5) + push * stretch + Vector2.UP * sin(i + j) * 0.09
-			var thread := Color(ink, 0.55)
-			_vertex(canvas, a, thread)
-			_vertex(canvas, bend, thread)
-			_vertex(canvas, bend, thread)
-			_vertex(canvas, b, thread)
+		_vertex(canvas, left[i], ink)
+		_vertex(canvas, left[i + 1], ink)
+		_vertex(canvas, right[i], ink)
+		_vertex(canvas, right[i + 1], ink)
+		_vertex(canvas, left[i], ink)
+		_vertex(canvas, right[i + 1], ink)
+		if not worn:
+			_vertex(canvas, right[i], ink)
+			_vertex(canvas, left[i + 1], ink)
 	canvas.surface_end()

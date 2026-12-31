@@ -21,7 +21,7 @@ var _source_marker: Sprite3D
 var _sources: Array[int] = []
 var _source_web: Web3D
 var cover_mode := false
-var cover_face := ""
+var cover_edge := ""
 var _sheet: MeshInstance3D
 
 
@@ -85,30 +85,35 @@ func toggle_cover() -> void:
 	if network_replica:
 		return
 	cover_mode = not cover_mode
-	cover_face = ""
+	cover_edge = ""
 	hide_preview()
 	if cover_mode:
-		_choose_face(0)
+		_choose_edge(0)
 
 
-func _choose_face(step: int) -> void:
+func _choose_edge(step: int) -> void:
 	if not is_instance_valid(owned_web) or network_replica:
 		return
-	var keys := owned_web.available_faces()
+	var keys := owned_web.available_cover_edges()
 	if keys.is_empty():
-		cover_face = ""
+		cover_edge = ""
 		return
-	var index := keys.find(cover_face)
+	var index := keys.find(cover_edge)
 	if index < 0:
-		var p: Vector3 = spider.global_position
-		p.z = owned_web.global_position.z
-		index = maxi(0, keys.find(owned_web.find_catch_face(p)))
-	cover_face = keys[posmod(index + step, keys.size())]
+		var p := Vector2(spider.global_position.x, spider.global_position.y)
+		var nearest := INF
+		for i in keys.size():
+			var segment := owned_web.cover_segment(keys[i])
+			var point := Geometry2D.get_closest_point_to_segment(p, segment[0], segment[1])
+			if p.distance_squared_to(point) < nearest:
+				nearest = p.distance_squared_to(point)
+				index = i
+	cover_edge = keys[posmod(index + step, keys.size())]
 
 
 func cycle_silk_target(direction: int) -> void:
 	if cover_mode:
-		_choose_face(direction)
+		_choose_edge(direction)
 		return
 	if network_replica or silk_target_indices.is_empty() or direction == 0:
 		return
@@ -132,7 +137,7 @@ func try_build_selected_silk() -> bool:
 	if cover_mode:
 		if (not spider.is_active or spider.n_remaining_actions < 1
 				or spider.silk_amount < COVER.COST
-				or not is_instance_valid(owned_web) or not owned_web.weave_cover(cover_face)):
+				or not is_instance_valid(owned_web) or not owned_web.weave_cover(cover_edge)):
 			return false
 		spider.silk_amount -= COVER.COST
 		spider.n_remaining_actions -= 1
@@ -264,15 +269,15 @@ func _update_cover_preview() -> void:
 	hide_preview()
 	if spider.n_remaining_actions < 1 or not is_instance_valid(owned_web):
 		return
-	if not owned_web.has_catch_face(cover_face) or owned_web.barricades.has(cover_face):
-		_choose_face(0)
-	if not owned_web.has_catch_face(cover_face) or owned_web.barricades.has(cover_face):
+	if not owned_web.has_cover_edge(cover_edge) or owned_web.barricades.has(cover_edge):
+		_choose_edge(0)
+	if not owned_web.has_cover_edge(cover_edge) or owned_web.barricades.has(cover_edge):
 		return
 	if not _sheet:
 		_sheet = COVER.new()
 		add_child(_sheet)
-	if _sheet.face != cover_face:
-		_sheet.configure(owned_web, cover_face, true)
+	if _sheet.edge_key != cover_edge:
+		_sheet.configure(owned_web, cover_edge, true)
 	_sheet.show()
 
 

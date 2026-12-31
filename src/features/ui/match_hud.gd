@@ -225,7 +225,7 @@ func _update_status() -> void:
 		hint = "Waiting for the other player."
 	elif _selected == 1:
 		var tool := _actor.silk_builder
-		title = "Barricade   ·   2 silk" if tool.cover_mode else "Build a strand   ·   1 silk"
+		title = "Side cover   ·   2 silk" if tool.cover_mode else "Build a strand   ·   1 silk"
 		hint = _build_hint(tool)
 	elif _selected >= 2 and _selected < _items.size() and is_instance_valid(_items[_selected]):
 		title = _item_name(_items[_selected])
@@ -237,7 +237,7 @@ func _update_status() -> void:
 
 func _build_hint(tool: SilkBuildAction3D) -> String:
 	var enough := _actor.silk_amount >= (2 if tool.cover_mode else 1)
-	var target := not tool.cover_face.is_empty() if tool.cover_mode \
+	var target := not tool.cover_edge.is_empty() if tool.cover_mode \
 		else not tool.silk_target_indices.is_empty()
 	$Build/Confirm.disabled = not enough or not target
 	$Build/Confirm.text = ("Weave  " if tool.cover_mode else "Build  ") + _keys.action
@@ -247,12 +247,12 @@ func _build_hint(tool: SilkBuildAction3D) -> String:
 		return "Collect a silk moth to refill your silk."
 	if not target:
 		if tool.cover_mode:
-			return "Complete a free triangle first."
+			return "Build an upright or steep strand first."
 		if not tool._source_marker.visible:
 			return "No open connections on this web."
 		return "Move to the gold ring, then choose where to attach the strand."
 	return "%s cycle %s   ·   %s build   ·   %s cancel" % [_keys.cycle_silk_target_next,
-		"triangles" if tool.cover_mode else "anchors", _keys.action, _keys.cancel_silk_build]
+		"side strands" if tool.cover_mode else "anchors", _keys.action, _keys.cancel_silk_build]
 
 
 func update_energy(energy: float) -> void:
