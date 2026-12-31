@@ -2,6 +2,8 @@ class_name Projectile3D extends Node3D
 
 signal impacted(point: Vector3)
 
+const GRAVITY := 9.81
+
 @export var damage: float = 0.0
 @export var explosion_damage: float = 0.0
 @export_range(0.1, 3.0, 0.1) var launch_speed_multiplier: float = 1.0
@@ -37,10 +39,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if freeze or network_replica:
 		return
-	var destination := global_position + velocity * delta + Vector3.DOWN * 4.905 * delta * delta
+	var destination := ballistic_position(global_position, velocity, delta)
 	if not move_through_cover(destination):
 		return
-	velocity.y -= 9.81 * delta
+	velocity.y -= GRAVITY * delta
 	if global_position.y <= despawn_below_y:
 		hit(null)
 
@@ -103,9 +105,16 @@ func present_impact(point: Vector3) -> void:
 
 func launch(direction: float, power: float) -> void:
 	_launch_position = global_position
-	velocity = (Vector3(4.0 * cos(direction), 4.0 * sin(direction) + 2.0, 0.0)
-		* power * launch_speed_multiplier)
+	velocity = launch_velocity(direction, power, launch_speed_multiplier)
 	rotate_y(direction)
+
+
+static func ballistic_position(start: Vector3, speed: Vector3, time: float) -> Vector3:
+	return start + speed * time + Vector3.DOWN * (0.5 * GRAVITY * time * time)
+
+
+static func launch_velocity(direction: float, power: float, multiplier: float) -> Vector3:
+	return Vector3(4.0 * cos(direction), 4.0 * sin(direction) + 2.0, 0.0) * power * multiplier
 
 
 func get_all_children(node):

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const MAPS := { "canopy": "Canopy", "switchback": "Switchback" }
 const LOCAL_SETUP_META := &"local_match_options"
 
 
@@ -8,7 +9,7 @@ static func defaults() -> Dictionary:
 
 
 static func valid(values: Variant) -> bool:
-	return values is Dictionary and values.get("map") == "canopy" \
+	return values is Dictionary and values.get("map") in MAPS \
 		and values.get("drops") is int and values.drops >= 1 and values.drops <= 12 \
 		and values.get("forest", 0) is int and values.get("forest", 0) in range(9)
 

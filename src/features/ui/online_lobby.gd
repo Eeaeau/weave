@@ -18,6 +18,9 @@ func _ready() -> void:
 	%CopyButton.pressed.connect(_copy_code)
 	%ReadyButton.pressed.connect(_toggle_ready)
 	%LeaveButton.pressed.connect(close_menu)
+	options.map_changed.connect(func(id: String) -> void:
+		var settings := OnlineSession.match_settings
+		OnlineSession.set_match_settings(settings.drops, id, settings.forest))
 	options.drop_count_changed.connect(_change_drop_count)
 	options.forest_changed.connect(_change_forest)
 	code_field.text_submitted.connect(func(_text: String) -> void: _join())
@@ -70,11 +73,13 @@ func _toggle_ready() -> void:
 
 
 func _change_drop_count(value: int) -> void:
-	OnlineSession.set_match_settings(value, "canopy", OnlineSession.match_settings.forest)
+	var settings := OnlineSession.match_settings
+	OnlineSession.set_match_settings(value, settings.map, settings.forest)
 
 
 func _change_forest(mode: int) -> void:
-	OnlineSession.set_match_settings(OnlineSession.match_settings.drops, "canopy", mode)
+	var settings := OnlineSession.match_settings
+	OnlineSession.set_match_settings(settings.drops, settings.map, mode)
 
 
 func _update_countdown() -> void:

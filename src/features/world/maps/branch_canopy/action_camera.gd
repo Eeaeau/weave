@@ -13,6 +13,7 @@ const WIND_FOCUS_SMOOTHING: float = 3.0
 @export_range(1.0, 40.0, 0.1) var wind_zoom: float = 19.0
 @export_range(1.0, 40.0, 0.1) var projectile_zoom: float = 13.0
 
+var frame_teams_on_aim := false
 var _authored_transform: Transform3D
 var _elapsed: float = 0.0
 var _waypoint: Node3D
@@ -85,6 +86,8 @@ func _resolve_focus_request() -> Dictionary:
 		if active_team != null:
 			var spider := active_team.get_active_spider()
 			if spider != null and is_instance_valid(spider):
+				if frame_teams_on_aim and spider.selected_weapon_idx >= 2:
+					return _aim_focus(spider)
 				return {
 					"position": spider.global_position,
 					"zoom": spider_zoom,
@@ -121,3 +124,15 @@ func _build_waypoint_transform(waypoint: Node3D, focus_position: Vector3) -> Tra
 
 func _get_gameplay_plane() -> Node3D:
 	return _gameplay_plane
+
+
+func _aim_focus(spider: PlayerSpider3D) -> Dictionary:
+	var bounds := Rect2(Vector2(spider.global_position.x, spider.global_position.y), Vector2.ZERO)
+	for team in _match_manager.teams:
+		for actor in team.spiders:
+			if is_instance_valid(actor) and not actor.is_dead():
+				bounds = bounds.expand(Vector2(actor.global_position.x, actor.global_position.y))
+	var center := bounds.get_center()
+	var viewport := get_viewport().get_visible_rect().size
+	var zoom := maxf((bounds.size.x + 9.0) * viewport.y / viewport.x, bounds.size.y + 15.0)
+	return { "kind": "aim", "position": Vector3(center.x, center.y - 0.8, 0), "zoom": zoom }

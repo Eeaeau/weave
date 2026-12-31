@@ -207,6 +207,7 @@ def main() -> int:
         ("guided_replication_smoke", "GUIDED REPLICATION PASS:"),
         ("combat_layout_smoke", "COMBAT LAYOUT PASS:"),
         ("weapon_carry_smoke", "WEAPON CARRY PASS:"),
+        ("switchback_smoke", "SWITCHBACK PASS:"),
         ("branch_projectile_colliders_smoke", "BRANCH COLLIDERS PASS:"),
         ("xy_gameplay_smoke", "XY GAMEPLAY PASS:"),
         ("background_layers_smoke", "BACKGROUND LAYERS PASS:"),

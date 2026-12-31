@@ -103,7 +103,7 @@ func simulate(delta: float, command: PlayerCommand) -> void:
 		var margin := PlayerCommand.MAX_TIMING_CORRECTION
 		action_charged_time = clampf(command.final_charge,
 			maxf(0.0, action_charged_time - margin), action_charged_time + margin)
-	var aim_magnitude: float = 0.2 + (sin(action_charged_time * 2) + 1)
+	var aim_magnitude := shot_power()
 	var selected_weapon: Weapon3D = weapons[selected_weapon_idx]
 
 	var movement_direction := command.movement_direction()
@@ -204,6 +204,10 @@ func _use_tool(intent: PlayerCommand.Intent) -> void:
 				silk_builder.try_build_selected_silk()
 
 
+func shot_power() -> float:
+	return 0.2 + (sin(action_charged_time * 2) + 1)
+
+
 func update_presentation() -> void:
 	_update_burn_visual()
 	_update_weapon_pose()
@@ -214,7 +218,7 @@ func update_presentation() -> void:
 		aim_arrow.global_position = _get_weapon_equip_target().global_position \
 			+ forward * aim_arrow_offset.length()
 		aim_arrow.global_basis = Basis(Vector3.BACK, aim_angle) * Basis.from_scale(
-			Vector3(0.2 + (sin(action_charged_time * 2) + 1), 1, 1))
+			Vector3(shot_power(), 1, 1))
 	if silk_builder:
 		if is_active and selected_weapon_idx == 1:
 			silk_builder.update_preview()

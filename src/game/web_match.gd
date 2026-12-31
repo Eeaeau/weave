@@ -7,6 +7,7 @@ const OPTIONS := preload("res://src/game/match_options.gd")
 
 @export var sound_tracks: Array[AudioStream]
 
+var map_id := "canopy"
 var _current_track_index := -1
 var _forest_trial := 0
 
@@ -23,13 +24,16 @@ var _forest_trial := 0
 
 
 func _enter_tree() -> void:
-	if get_node("/root/OnlineSession").is_match_active():
-		_forest_trial = get_node("/root/OnlineSession").match_config.settings.forest
+	var session := get_node("/root/OnlineSession")
+	var options: Dictionary = session.match_config.settings if session.is_match_active() \
+		else OPTIONS.consume_local(get_tree())
+	if options.is_empty():
 		return
-	var local_options: Dictionary = OPTIONS.consume_local(get_tree())
-	if not local_options.is_empty():
-		get_node("BranchCanopy/WindEvent").group_size = local_options.drops
-		_forest_trial = local_options.get("forest", 0)
+	map_id = options.map
+	$BranchCanopy/WindEvent.group_size = options.drops
+	_forest_trial = options.get("forest", 0)
+	if map_id == "switchback":
+		preload("res://src/features/world/maps/switchback/layout.gd").apply(self)
 
 
 func _ready() -> void:

@@ -119,7 +119,10 @@ func _check_loaded_match() -> void:
 	if _scenario == "barricade":
 		_testing_turns = true
 		driver.scripted_input = true
-		_play_barricade.call_deferred(arena, driver)
+		if arena.map_id != "switchback" or arena.catch_webs[1].find_faces().size() != 5:
+			_fail("The selected Switchback layout did not reach both peers")
+		else:
+			_play_barricade.call_deferred(arena, driver)
 	elif _scenario == "forest-crawler":
 		_testing_turns = true
 		driver.scripted_input = true
@@ -501,6 +504,8 @@ func _observe_lobby() -> void:
 		return
 	if _role == "host" and not _announced and OnlineSession.host_id >= 0:
 		_announced = true
+		if _scenario == "barricade":
+			OnlineSession.set_match_settings(3, "switchback")
 		if _scenario == "turns":
 			OnlineSession.set_match_settings(5)
 		if _scenario == "forest":
