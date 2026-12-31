@@ -17,6 +17,9 @@ var target_markers: Array[Sprite3D] = []
 var _preview_root: Node3D
 var _preview_line: Sprite3D
 var _target_marker_template: Sprite3D
+var _source_marker: Sprite3D
+var _sources: Array[int] = []
+var _source_web: Web3D
 var cover_mode := false
 var cover_face := ""
 var _sheet: MeshInstance3D
@@ -185,6 +188,7 @@ func _can_build_on_web(web: Web3D, source_index: int, target_index: int) -> bool
 
 
 func update_preview() -> void:
+	_source_marker.hide()
 	if cover_mode:
 		_update_cover_preview()
 		return
@@ -194,6 +198,8 @@ func update_preview() -> void:
 	if (spider.get("silk_amount") <= 0 or spider.get("n_remaining_actions") <= 0
 			or silk_source_web == null or silk_target_indices.is_empty()):
 		hide_preview()
+		if spider.silk_amount > 0 and spider.n_remaining_actions > 0:
+			_show_nearest_source()
 		return
 	var source := silk_source_web.valid_nodes[silk_source_index]
 	var target_count := silk_target_indices.size()
@@ -221,6 +227,37 @@ func update_preview() -> void:
 	_preview_root.rotation.y = atan2(-local_direction.z, local_direction.x)
 	_preview_line.scale.x = direction.length() / (256.0 * _preview_line.pixel_size)
 	_preview_line.visible = true
+
+
+func _invalidate_sources() -> void:
+	_sources.clear()
+
+
+func _show_nearest_source() -> void:
+	if not is_instance_valid(owned_web):
+		return
+	if _source_web != owned_web:
+		if is_instance_valid(_source_web):
+			_source_web.geometry_changed.disconnect(_invalidate_sources)
+		_source_web = owned_web
+		_sources.clear()
+		_source_web.geometry_changed.connect(_invalidate_sources)
+	if _sources.is_empty():
+		var connected := {}
+		for edge in owned_web.edges:
+			connected[edge.x] = true
+			connected[edge.y] = true
+		for index in connected:
+			if not _find_targets(owned_web, index).is_empty():
+				_sources.append(index)
+	var nearest := INF
+	for index in _sources:
+		var point := owned_web.valid_nodes[index].global_position
+		var distance := point.distance_squared_to(spider.global_position)
+		if distance < nearest:
+			nearest = distance
+			_source_marker.global_position = point + Vector3.BACK * 0.1
+			_source_marker.show()
 
 
 func _update_cover_preview() -> void:
@@ -264,6 +301,8 @@ func _ensure_target_markers(target_count: int) -> void:
 
 
 func hide_preview() -> void:
+	if _source_marker:
+		_source_marker.hide()
 	if _sheet:
 		_sheet.hide()
 	if _preview_line:
@@ -290,3 +329,10 @@ func _create_preview() -> void:
 	_target_marker_template.rotation.x = -PI / 2.0
 	_target_marker_template.visible = false
 	add_child(_target_marker_template)
+	_source_marker = _target_marker_template.duplicate() as Sprite3D
+	_source_marker.name = "NearestBuildCorner"
+	_source_marker.pixel_size = 0.021
+	_source_marker.modulate = Color("ffce76")
+	_source_marker.no_depth_test = true
+	_source_marker.render_priority = 6
+	add_child(_source_marker)

@@ -36,6 +36,7 @@ func _run() -> void:
 		_fail("Final aim and charge did not survive command encoding")
 		return
 	var invalid_cases := [
+		{ "intent": 99 }, { "intent": true }, { "intent": codec.Intent.PASS },
 		{ "match": "other" }, { "turn": 6 }, { "actor": 0 }, { "seq": -1 },
 		{ "held": -1 }, { "held": 256 }, { "held": NAN }, { "held": true },
 		{ "select": 3 }, { "cycle": 2 }, { "cancel": "true" }, { "extra": 1 },

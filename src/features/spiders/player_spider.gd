@@ -7,6 +7,7 @@ const AIM_SPEED: float = 3.0
 const MOVE_SPEED: float = 0.95
 const SILK_CAPACITY: int = 5
 const STARTING_SILK: int = 3
+const INVENTORY_LIMIT := 14 # Pass, silk and twelve carried weapons.
 
 @export_range(0.02, 0.5, 0.01) var weapon_depth_clearance := 0.12
 @export var projectile_spawn_offset := Vector3(0, 0, 0.45)
@@ -24,6 +25,8 @@ var selected_weapon_idx: int = 0
 var health: float = 1.0
 var silk_builder: SilkBuildAction3D
 var network_controlled: bool = false
+var browsing_inventory := false
+var ignore_inventory_release := false
 var match_finished := false
 var burn_turns := 0
 var _burn_tick_due := false
@@ -61,7 +64,13 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	if not network_controlled:
-		simulate(delta, PlayerCommand.from_input())
+		var command := PlayerCommand.new() if browsing_inventory else PlayerCommand.from_input()
+		if ignore_inventory_release:
+			command.held &= ~64
+			command.action_pressed = false
+			command.action_released = false
+			ignore_inventory_release = Input.is_action_pressed("action")
+		simulate(delta, command)
 	else:
 		update_presentation()
 
@@ -83,6 +92,9 @@ func simulate(delta: float, command: PlayerCommand) -> void:
 		_movement_velocity = Vector3.ZERO
 		guided.set_steering(int(command.is_pressed("aim_left"))
 			- int(command.is_pressed("aim_right")))
+		return
+	if command.intent != PlayerCommand.Intent.NONE:
+		_use_tool(command.intent)
 		return
 	if not is_nan(command.final_aim):
 		var margin := AIM_SPEED * PlayerCommand.MAX_TIMING_CORRECTION
@@ -172,6 +184,24 @@ func simulate(delta: float, command: PlayerCommand) -> void:
 	else:
 		if silk_builder:
 			silk_builder.hide_preview()
+
+
+func _use_tool(intent: PlayerCommand.Intent) -> void:
+	if n_remaining_actions <= 0:
+		return
+	action_charged_time = 0.0
+	match intent:
+		PlayerCommand.Intent.PASS:
+			cancel_silk_build()
+			n_remaining_actions = 0
+		PlayerCommand.Intent.STRAND, PlayerCommand.Intent.COVER:
+			select_weapon(1)
+			if silk_builder.cover_mode != (intent == PlayerCommand.Intent.COVER):
+				silk_builder.toggle_cover()
+			silk_builder.update_preview()
+		PlayerCommand.Intent.BUILD:
+			if selected_weapon_idx == 1:
+				silk_builder.try_build_selected_silk()
 
 
 func update_presentation() -> void:
@@ -272,7 +302,7 @@ func pick_up(collectible: Collectible3D) -> bool:
 		_update_burn_visual()
 		return true
 	if collectible is Weapon3D:
-		if weapons.size() >= 5:
+		if weapons.size() >= INVENTORY_LIMIT:
 			return false
 		weapons.append(collectible)
 		call_deferred("_attach_weapon", collectible)

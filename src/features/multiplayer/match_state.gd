@@ -292,7 +292,8 @@ func _valid_actor(values: Dictionary) -> bool:
 			or not values.get("inventory") is Array:
 		return false
 	var inventory: Array = values.inventory
-	if inventory.size() < 2 or inventory.size() > 5 or inventory[0] != 0 or inventory[1] != 1:
+	if (inventory.size() < 2 or inventory.size() > PlayerSpider3D.INVENTORY_LIMIT
+			or inventory[0] != 0 or inventory[1] != 1):
 		return false
 	for type_id in inventory:
 		if not type_id is int or (type_id not in INVENTORY_TYPES and not _forest_type(type_id)):

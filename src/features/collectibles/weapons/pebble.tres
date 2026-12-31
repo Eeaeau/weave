@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource("1")
 display_name = "Pebble"
-description = "Placeholder projectile caught in a web."
+description = "Throw a stone in an arc to hit a spider."
 impact_damage = 1

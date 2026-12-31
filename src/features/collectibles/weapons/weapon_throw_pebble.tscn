@@ -11,6 +11,7 @@ height = 0.5093994
 script = ExtResource("1_o4n05")
 projectile_scene = ExtResource("2_1bouw")
 icon = ExtResource("4_stone")
+icon_region = Rect2(304, 360, 320, 320)
 pickup_area = NodePath("PickupArea")
 rear_grip = NodePath("Grip")
 metadata/_custom_type_script = "uid://br605w6pc4cgw"

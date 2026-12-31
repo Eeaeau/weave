@@ -166,16 +166,14 @@ func _play_barricade(arena: WebMatch3D, driver: Node) -> void:
 	if not await _skip_opening_wind(arena, driver):
 		return
 	if _role == "host":
-		var select := COMMAND.new()
-		select.selection = 1
-		driver.submit_command(select)
-		driver.submit_command(select)
+		arena.get_node("MatchManager").refresh_hud()
+		arena.hud.get_node("Dock/Cover").pressed.emit()
 	if not await _wait_until(func() -> bool: return spider.silk_builder.cover_mode):
 		return
 	var key := spider.silk_builder.cover_face
 	if _role == "host":
 		await get_tree().create_timer(0.3).timeout
-		await _press_and_release(driver)
+		arena.hud.get_node("Build/Confirm").pressed.emit()
 	if not await _wait_until(func() -> bool: return web.barricades.has(key)):
 		return
 	if spider.silk_amount != 1 or spider.n_remaining_actions != 0:
@@ -794,14 +792,15 @@ func _play_crawler(arena: WebMatch3D, driver: Node) -> void:
 		return
 	if _role == "host":
 		for spider in manager.teams[0].spiders:
-			await _press_and_release(driver)
+			manager.refresh_hud()
+			arena.hud.get_node("Dock/Pass").pressed.emit()
 			await get_tree().create_timer(0.15).timeout
 	if not await _wait_until(func() -> bool: return manager.active_team_idx == 1):
 		return
 	if _role == "guest":
-		var select := COMMAND.new()
-		select.selection = 2
-		driver.submit_command(select)
+		manager.refresh_hud()
+		arena.hud.toggle_inventory()
+		arena.hud.get_node("Bag/Grid").get_child(0).pressed.emit()
 		await get_tree().create_timer(0.15).timeout
 		await _press_and_release(driver)
 	if not await _wait_until(func() -> bool: return driver._projectiles.crawler() != null):
@@ -835,9 +834,9 @@ func _play_forest(arena: WebMatch3D, driver: Node) -> void:
 	if not await _skip_opening_wind(arena, driver):
 		return
 	if _role == "host":
-		var select := COMMAND.new()
-		select.selection = 2
-		driver.submit_command(select)
+		arena.get_node("MatchManager").refresh_hud()
+		arena.hud.toggle_inventory()
+		arena.hud.get_node("Bag/Grid").get_child(0).pressed.emit()
 		await get_tree().create_timer(0.15).timeout
 		await _press_and_release(driver)
 	var resolved := func() -> bool: return forest.durability() == [2, 3] and _no_projectile()

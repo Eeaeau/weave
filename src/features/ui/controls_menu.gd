@@ -13,7 +13,7 @@ const ACTIONS := [
 	{ "name": "Aim Left", "action": "aim_left" },
 	{ "name": "Aim Right", "action": "aim_right" },
 	{ "name": "Use Action", "action": "action" },
-	{ "name": "Select Weapon 1", "action": "select_1" },
+	{ "name": "Select Pass", "action": "select_1" },
 	{ "name": "Select Silk", "action": "select_2" },
 	{ "name": "Select Weapon 3", "action": "select_3" },
 	{ "name": "Select Weapon 4", "action": "select_4" },
@@ -22,6 +22,8 @@ const ACTIONS := [
 	{ "name": "Cycle Silk Target Next", "action": "cycle_silk_target_next" },
 	{ "name": "Cancel Silk Build", "action": "cancel_silk_build" },
 	{ "name": "Skip Wind", "action": "skip_wind" },
+	{ "name": "Open Inventory", "action": "inventory" },
+	{ "name": "Pass Current Spider", "action": "pass_spider" },
 ]
 const BINDING_ROW: PackedScene = preload("res://src/features/ui/control_binding_row.tscn")
 

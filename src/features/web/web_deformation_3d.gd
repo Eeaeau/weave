@@ -579,9 +579,16 @@ func _update_materials(gait: SpiderLegController3D) -> void:
 func _ensure_material(sprite: Sprite3D, actor: BaseSpider3D) -> void:
 	if _sprite_materials.has(sprite):
 		return
-	var material := ShaderMaterial.new()
-	material.shader = SPRITE_SHADER
-	material.set_shader_parameter("sprite_texture", sprite.texture)
+	var original := sprite.material_override as ShaderMaterial
+	var material: ShaderMaterial
+	if original and original.shader.get_shader_uniform_list().any(
+			func(entry: Dictionary) -> bool: return entry.name == "world_offset"):
+		# Keep authored shading and give each carried item an independent displacement.
+		material = original.duplicate() as ShaderMaterial
+	else:
+		material = ShaderMaterial.new()
+		material.shader = SPRITE_SHADER
+		material.set_shader_parameter("sprite_texture", sprite.texture)
 	var binding := { "original": sprite.material_override, "material": material }
 	binding.actor = actor
 	_sprite_materials[sprite] = binding

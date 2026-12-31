@@ -244,6 +244,7 @@ def main() -> int:
         ("web_support_performance_smoke", "WEB SUPPORT PERFORMANCE PASS:"),
         ("silk_build_smoke", "SILK BUILD PASS:"),
         ("barricade_smoke", "BARRICADE PASS:"),
+        ("inventory_smoke", "INVENTORY PASS:"),
     ):
         run(
             base + ["--script", f"res://tests/{script}.gd", "--log-file", str(check_dir / f"{script.replace('/', '_')}.log")],

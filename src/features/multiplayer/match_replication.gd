@@ -122,9 +122,11 @@ func _poll_input(delta: float) -> void:
 			trigger.held = 64
 			submit_command(trigger)
 		return
+	if _arena.hud.inventory_open():
+		_blocked_held |= command.held
 	_blocked_held &= command.held
 	command.held &= ~_blocked_held
-	if _pause_menu.visible:
+	if _pause_menu.visible or _arena.hud.inventory_open():
 		command.held = 0
 		command.selection = -1
 		command.cycle = 0
@@ -244,7 +246,8 @@ func _accept_command(sender: int, packet: Dictionary) -> void:
 
 
 func _valid_guidance_command(packet: Dictionary) -> bool:
-	return packet.get("held") is int and (packet.held & ~48) == 0 \
+	return packet.get("intent") == COMMAND.Intent.NONE \
+		and packet.get("held") is int and (packet.held & ~48) == 0 \
 		and packet.get("select") == -1 and packet.get("cycle") == 0 \
 		and packet.get("cancel") == false and packet.get("aim") == null \
 		and packet.get("charge") == -1

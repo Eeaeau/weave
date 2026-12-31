@@ -47,7 +47,7 @@ func _restock(manager: MatchManager, mode: int) -> void:
 	for team in manager.teams:
 		for i in team.spiders.size():
 			var spider := team.spiders[i]
-			if spider.is_dead() or spider.weapons.size() >= 5:
+			if spider.is_dead() or spider.weapons.size() >= PlayerSpider3D.INVENTORY_LIMIT:
 				continue
 			if spider.weapons.any(func(w: Weapon3D) -> bool: return w.has_meta("forest")):
 				continue
@@ -74,6 +74,7 @@ static func make_weapon(kind: int) -> ProjectileWeapon3D:
 	weapon.projectile_scene = SCENES[kind]
 	# Use the same drawing on the rig, in the inventory and during flight.
 	weapon.icon = load(weapon.projectile_scene.resource_path.get_basename() + ".svg")
+	weapon.icon_region = Rect2()
 	var sprite := weapon.get_node("Sprite3D") as Sprite3D
 	sprite.texture = weapon.icon
 	sprite.scale = Vector3.ONE * 0.52
