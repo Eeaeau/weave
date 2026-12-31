@@ -7,7 +7,7 @@ const MAX_WEB_PLANE_DISTANCE: float = 0.5
 const COVER := preload("res://src/features/web/silk_barricade.gd")
 
 var spider: Node
-var owned_web: Web3D
+var build_web: Web3D
 var silk_source_web: Web3D
 var silk_source_index: int = -1
 var silk_target_indices: Array[int] = []
@@ -39,11 +39,11 @@ func is_used_up() -> bool:
 
 
 func set_build_web(web: Web3D) -> void:
-	owned_web = web
+	build_web = web
 	refresh_silk_build_options()
 
 
-## Exposes targets only when the spider is standing at an owned web vertex.
+## Exposes targets only when the spider is standing at a shared web vertex.
 func refresh_silk_build_options() -> void:
 	if network_replica:
 		return
@@ -55,9 +55,9 @@ func refresh_silk_build_options() -> void:
 	silk_target_indices.clear()
 	selected_silk_target_index = 0
 	if (not is_inside_tree() or not is_instance_valid(spider)
-			or not is_instance_valid(owned_web)):
+			or not is_instance_valid(build_web)):
 		return
-	var web := owned_web
+	var web := build_web
 	var local_spider_position := web.to_local(spider.global_position)
 	if absf(local_spider_position.y) > MAX_WEB_PLANE_DISTANCE:
 		return
@@ -77,6 +77,13 @@ func refresh_silk_build_options() -> void:
 		silk_source_index = source_index
 		silk_target_indices = eligible_targets
 	var previous_index := silk_target_indices.find(previous_target)
+	if previous_index < 0 and not silk_target_indices.is_empty():
+		var connected := _connected_anchors(web, silk_source_index)
+		for i in silk_target_indices.size():
+			var target := silk_target_indices[i]
+			if not connected.has(target) and _has_strand(web, target):
+				selected_silk_target_index = i
+				break
 	if previous_index >= 0:
 		selected_silk_target_index = previous_index
 
@@ -92,9 +99,9 @@ func toggle_cover() -> void:
 
 
 func _choose_edge(step: int) -> void:
-	if not is_instance_valid(owned_web) or network_replica:
+	if not is_instance_valid(build_web) or network_replica:
 		return
-	var keys := owned_web.available_cover_edges()
+	var keys := build_web.available_cover_edges()
 	if keys.is_empty():
 		cover_edge = ""
 		return
@@ -103,7 +110,7 @@ func _choose_edge(step: int) -> void:
 		var p := Vector2(spider.global_position.x, spider.global_position.y)
 		var nearest := INF
 		for i in keys.size():
-			var segment := owned_web.cover_segment(keys[i])
+			var segment := build_web.cover_segment(keys[i])
 			var point := Geometry2D.get_closest_point_to_segment(p, segment[0], segment[1])
 			if p.distance_squared_to(point) < nearest:
 				nearest = p.distance_squared_to(point)
@@ -137,7 +144,7 @@ func try_build_selected_silk() -> bool:
 	if cover_mode:
 		if (not spider.is_active or spider.n_remaining_actions < 1
 				or spider.silk_amount < COVER.COST
-				or not is_instance_valid(owned_web) or not owned_web.weave_cover(cover_edge)):
+				or not is_instance_valid(build_web) or not build_web.weave_cover(cover_edge)):
 			return false
 		spider.silk_amount -= COVER.COST
 		spider.n_remaining_actions -= 1
@@ -181,7 +188,7 @@ func _planar_vertex_distance(web: Web3D, local_spider_position: Vector3,
 func _can_build_on_web(web: Web3D, source_index: int, target_index: int) -> bool:
 	if network_replica or spider == null or not spider.get("is_active"):
 		return false
-	if (web == null or web != owned_web
+	if (web == null or web != build_web
 			or spider.get("n_remaining_actions") <= 0
 			or spider.get("silk_amount") <= 0):
 		return false
@@ -239,25 +246,25 @@ func _invalidate_sources() -> void:
 
 
 func _show_nearest_source() -> void:
-	if not is_instance_valid(owned_web):
+	if not is_instance_valid(build_web):
 		return
-	if _source_web != owned_web:
+	if _source_web != build_web:
 		if is_instance_valid(_source_web):
 			_source_web.geometry_changed.disconnect(_invalidate_sources)
-		_source_web = owned_web
+		_source_web = build_web
 		_sources.clear()
 		_source_web.geometry_changed.connect(_invalidate_sources)
 	if _sources.is_empty():
 		var connected := {}
-		for edge in owned_web.edges:
+		for edge in build_web.edges:
 			connected[edge.x] = true
 			connected[edge.y] = true
 		for index in connected:
-			if not _find_targets(owned_web, index).is_empty():
+			if not _find_targets(build_web, index).is_empty():
 				_sources.append(index)
 	var nearest := INF
 	for index in _sources:
-		var point := owned_web.valid_nodes[index].global_position
+		var point := build_web.valid_nodes[index].global_position
 		var distance := point.distance_squared_to(spider.global_position)
 		if distance < nearest:
 			nearest = distance
@@ -267,18 +274,49 @@ func _show_nearest_source() -> void:
 
 func _update_cover_preview() -> void:
 	hide_preview()
-	if spider.n_remaining_actions < 1 or not is_instance_valid(owned_web):
+	if spider.n_remaining_actions < 1 or not is_instance_valid(build_web):
 		return
-	if not owned_web.has_cover_edge(cover_edge) or owned_web.barricades.has(cover_edge):
+	if not build_web.has_cover_edge(cover_edge) or build_web.barricades.has(cover_edge):
 		_choose_edge(0)
-	if not owned_web.has_cover_edge(cover_edge) or owned_web.barricades.has(cover_edge):
+	if not build_web.has_cover_edge(cover_edge) or build_web.barricades.has(cover_edge):
 		return
 	if not _sheet:
 		_sheet = COVER.new()
 		add_child(_sheet)
 	if _sheet.edge_key != cover_edge:
-		_sheet.configure(owned_web, cover_edge, true)
+		_sheet.configure(build_web, cover_edge, true)
 	_sheet.show()
+
+
+## A bridge joins two existing, disconnected sets of strands, regardless of who built them.
+func is_bridge_selected() -> bool:
+	if cover_mode or not silk_source_web or silk_target_indices.is_empty():
+		return false
+	var target := silk_target_indices[selected_silk_target_index]
+	var connected := _connected_anchors(silk_source_web, silk_source_index)
+	return not connected.has(target) and _has_strand(silk_source_web, target)
+
+
+func _has_strand(web: Web3D, index: int) -> bool:
+	for edge in web.edges:
+		if index == edge.x or index == edge.y:
+			return true
+	return false
+
+
+func _connected_anchors(web: Web3D, source: int) -> Dictionary:
+	var visited := { source: true }
+	var pending := [source]
+	while not pending.is_empty():
+		var index: int = pending.pop_back()
+		for edge in web.edges:
+			if edge.x != index and edge.y != index:
+				continue
+			var other := edge.y if index == edge.x else edge.x
+			if not visited.has(other):
+				visited[other] = true
+				pending.append(other)
+	return visited
 
 
 func _find_targets(web: Web3D, source_index: int) -> Array[int]:

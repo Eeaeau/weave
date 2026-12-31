@@ -132,7 +132,9 @@ func simulate(delta: float, command: PlayerCommand) -> void:
 				global_position.y + to_move.y,
 			)
 
-			if is_on_web(new_position):
+			if not is_on_web(new_position):
+				to_move = _follow_strand(to_move)
+			if not to_move.is_zero_approx():
 				remaining_movement -= to_move.length()
 				global_position += to_move
 			else:
@@ -224,6 +226,26 @@ func update_presentation() -> void:
 			silk_builder.update_preview()
 		else:
 			silk_builder.hide_preview()
+
+
+## On bare strands, guide off-edge input along the best aligned strand.
+## Stay within this frame's movement budget and stop at the far anchor.
+func _follow_strand(motion: Vector3) -> Vector3:
+	var point := Vector2(global_position.x, global_position.y)
+	var heading := Vector2(motion.x, motion.y).normalized()
+	var best := 0.5
+	var step := Vector2.ZERO
+	for web in webs:
+		for edge in web.get_stand_alone_edges():
+			var nearest := Geometry2D.get_closest_point_to_segment(point, edge[0], edge[1])
+			if nearest.distance_to(point) > 0.15:
+				continue
+			for end: Vector2 in edge:
+				var score := heading.dot(point.direction_to(end))
+				if score > best:
+					best = score
+					step = (end - point).limit_length(motion.length())
+	return Vector3(step.x, step.y, 0)
 
 
 ## Replicas receive positions without simulating movement. Keep overlapping webs

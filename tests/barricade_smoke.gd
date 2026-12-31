@@ -35,7 +35,7 @@ func _run() -> void:
 	spider.simulate(0.0, release)
 	assert(spider.silk_amount == 1 and spider.n_remaining_actions == 0)
 	assert(web.barricades.has(key) and not web.weave_cover(key))
-	assert(arena.catch_webs[1].barricades.is_empty())
+	assert(arena.get_node("TeamB").spiders[0].silk_builder.build_web.barricades.has(key))
 	var codec := MatchState.new()
 	var saved := codec.capture(arena)
 	var invalid := saved.duplicate(true)

@@ -67,12 +67,8 @@ func _configure_match() -> void:
 		_configure_pickups(arena)
 		return
 	if _scenario == "silk":
-		var web := arena.get_node("TeamA").home_web as Web3D
-		web.edges = [Vector2i(0, 1)]
-		for spider in arena.get_node("TeamA").spiders:
-			spider.webs.clear()
-		shooter.webs.append(web)
-		shooter.global_position = web.valid_nodes[0].global_position
+		var anchor := arena.get_node("BranchCanopy/Branches/LeftBranch/WebAnchors/Spur")
+		shooter.global_position = anchor.global_position
 		return
 	var target: PlayerSpider3D = arena.get_node("TeamB").spiders[0]
 	shooter.webs.clear()
@@ -119,7 +115,7 @@ func _check_loaded_match() -> void:
 	if _scenario == "barricade":
 		_testing_turns = true
 		driver.scripted_input = true
-		if arena.map_id != "switchback" or arena.catch_webs[1].find_faces().size() != 5:
+		if arena.map_id != "switchback" or arena.catch_webs[0].find_faces().size() != 9:
 			_fail("The selected Switchback layout did not reach both peers")
 		else:
 			_play_barricade.call_deferred(arena, driver)
@@ -195,7 +191,7 @@ func _play_barricade(arena: WebMatch3D, driver: Node) -> void:
 func _play_silk(arena: WebMatch3D, driver: Node) -> void:
 	driver.scripted_input = true
 	var spider: PlayerSpider3D = arena.get_node("TeamA").spiders[0]
-	var web := arena.get_node("TeamA").home_web as Web3D
+	var web := arena.get_node("TeamA").shared_web as Web3D
 	if not await _skip_opening_wind(arena, driver):
 		return
 	if _role == "host":
@@ -214,7 +210,14 @@ func _play_silk(arena: WebMatch3D, driver: Node) -> void:
 	if spider.silk_builder.target_markers.size() < 2:
 		_fail("Silk options are not visible on both clients")
 		return
-	var target_index: int = spider.silk_builder.silk_target_indices[1]
+	if _role == "host":
+		var back := COMMAND.new()
+		back.cycle = -1
+		driver.submit_command(back)
+	if not await _wait_until(spider.silk_builder.is_bridge_selected):
+		return
+	var target_index: int = spider.silk_builder.silk_target_indices[
+		spider.silk_builder.selected_silk_target_index]
 	if _role == "host":
 		await get_tree().create_timer(0.2).timeout
 		var press := COMMAND.new()
@@ -237,7 +240,8 @@ func _verify_silk(driver: Node, spider: PlayerSpider3D, web: Web3D, target: int)
 
 
 func _edge_built(web: Web3D, target: int) -> bool:
-	return web.edges.has(Vector2i(0, target)) or web.edges.has(Vector2i(target, 0))
+	var spur := web.get_parent().get_node("WebAnchors/Spur")
+	return web.has_edge(web.valid_nodes.find(spur), target)
 
 
 func _silk_options_ready(spider: PlayerSpider3D) -> bool:
@@ -245,7 +249,7 @@ func _silk_options_ready(spider: PlayerSpider3D) -> bool:
 
 
 func _silk_cycled(spider: PlayerSpider3D) -> bool:
-	return spider.silk_builder.selected_silk_target_index == 1
+	return not spider.silk_builder.is_bridge_selected()
 
 
 func _play_combat(arena: WebMatch3D, driver: Node) -> void:
@@ -504,7 +508,7 @@ func _observe_lobby() -> void:
 		return
 	if _role == "host" and not _announced and OnlineSession.host_id >= 0:
 		_announced = true
-		if _scenario == "barricade":
+		if _scenario in ["barricade", "silk"]:
 			OnlineSession.set_match_settings(3, "switchback")
 		if _scenario == "turns":
 			OnlineSession.set_match_settings(5)
@@ -551,7 +555,7 @@ func _configure_pickups(arena: WebMatch3D) -> void:
 		for index in range(descriptions.size()):
 			var contact := Vector3(100, 100, 0)
 			if index < 2:
-				contact = _catch_center(arena.catch_webs[index])
+				contact = _catch_center(arena.catch_webs[0], index)
 			descriptions[index].entry = 2 if index != 1 else 1
 			descriptions[index].side = index % 2
 			descriptions[index].duration = 1.0
@@ -559,9 +563,9 @@ func _configure_pickups(arena: WebMatch3D) -> void:
 				contact + Vector3.BACK * 8.0, contact, contact + Vector3.FORWARD * 6.0]))
 
 
-func _catch_center(web: Web3D) -> Vector3:
+func _catch_center(web: Web3D, side: int) -> Vector3:
 	var center := Vector3.ZERO
-	for index in web.find_faces()[0]:
+	for index in web.find_faces()[0 if side == 0 else -1]:
 		center += web.valid_nodes[index].global_position
 	return center / 3.0
 
@@ -584,7 +588,7 @@ func _play_pickups(arena: WebMatch3D, driver: Node) -> void:
 		# Allow the guest to assert the pre-pickup authority boundary.
 		await get_tree().create_timer(1.0).timeout
 		actor.global_position = caught.global_position
-		var weapon_catch := arena.catch_webs[1].get_node("CaughtItems").get_child(0) as Node3D
+		var weapon_catch := arena.catch_webs[0].get_node("CaughtItems").get_child(1) as Node3D
 		other.global_position = weapon_catch.global_position
 	await _verify_pickups(arena, driver, actor, other)
 
@@ -615,14 +619,12 @@ func _verify_pickups(arena: WebMatch3D, driver: Node,
 
 
 func _two_caught(arena: WebMatch3D) -> bool:
-	return arena.catch_webs[0].get_node("CaughtItems").get_child_count() == 1 \
-		and arena.catch_webs[1].get_node("CaughtItems").get_child_count() == 1
+	return arena.catch_webs[0].get_node("CaughtItems").get_child_count() == 2
 
 
 func _pickups_applied(arena: WebMatch3D, actor: PlayerSpider3D, other: PlayerSpider3D) -> bool:
 	return actor.silk_amount == 1 and other.weapons.size() == 3 \
-		and arena.catch_webs[0].get_node("CaughtItems").get_child_count() == 0 \
-		and arena.catch_webs[1].get_node("CaughtItems").get_child_count() == 0
+		and arena.catch_webs[0].get_node("CaughtItems").get_child_count() == 0
 
 
 func _verify_pickup_recovery(arena: WebMatch3D, driver: Node,

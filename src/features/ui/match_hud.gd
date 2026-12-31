@@ -226,6 +226,8 @@ func _update_status() -> void:
 	elif _selected == 1:
 		var tool := _actor.silk_builder
 		title = "Side cover   ·   2 silk" if tool.cover_mode else "Build a strand   ·   1 silk"
+		if tool.is_bridge_selected():
+			title = "Connect webs   ·   1 silk"
 		hint = _build_hint(tool)
 	elif _selected >= 2 and _selected < _items.size() and is_instance_valid(_items[_selected]):
 		title = _item_name(_items[_selected])
@@ -241,6 +243,8 @@ func _build_hint(tool: SilkBuildAction3D) -> String:
 		else not tool.silk_target_indices.is_empty()
 	$Build/Confirm.disabled = not enough or not target
 	$Build/Confirm.text = ("Weave  " if tool.cover_mode else "Build  ") + _keys.action
+	if tool.is_bridge_selected():
+		$Build/Confirm.text = "Bridge  " + _keys.action
 	$Build/Previous.disabled = not target
 	$Build/Next.disabled = not target
 	if not enough:

@@ -17,8 +17,23 @@ var _camera_origin: Vector3
 @onready var _camera: Camera3D = $ParallaxCamera
 
 
+func _enter_tree() -> void:
+	# Keep each branch independently editable. Combine their local anchor indices
+	# before either web starts rendering or registering for physics.
+	var web := $Branches/LeftBranch/StartingWeb as Web3D
+	var other := get_node_or_null("Branches/RightBranch/StartingWeb") as Web3D
+	if not other:
+		return
+	var anchors := _branch_anchors($Branches/LeftBranch)
+	var offset := Vector2i(anchors.size(), anchors.size())
+	for edge in other.edges:
+		web.edges.append(edge + offset)
+	web.anchor_container_path = NodePath()
+	web.valid_nodes = anchors + _branch_anchors($Branches/RightBranch)
+	other.free()
+
+
 func _ready() -> void:
-	_connect_branch_webs()
 	process_priority = 110
 	_camera_origin = _camera.global_position
 	for branch in $Branches.get_children():
@@ -94,17 +109,6 @@ func _pin(mask: Image, uv: Vector2) -> void:
 			var distance := center.distance_to(Vector2(x + 0.5, y + 0.5))
 			var weight := smoothstep(5.0, 24.0, distance)
 			mask.set_pixel(x, y, Color(minf(mask.get_pixel(x, y).r, weight), 0, 0))
-
-
-func _connect_branch_webs() -> void:
-	var left_branch := $Branches/LeftBranch as Node3D
-	var right_branch := $Branches/RightBranch as Node3D
-	var left_web := left_branch.get_node("StartingWeb") as Web3D
-	var right_web := right_branch.get_node("StartingWeb") as Web3D
-	var left_anchors := _branch_anchors(left_branch)
-	var right_anchors := _branch_anchors(right_branch)
-	left_web.valid_nodes = left_anchors + right_anchors
-	right_web.valid_nodes = right_anchors + left_anchors
 
 
 func _branch_anchors(branch: Node3D) -> Array[Node3D]:

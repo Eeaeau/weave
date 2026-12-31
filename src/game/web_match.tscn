@@ -36,17 +36,15 @@ wind_event = NodePath("../BranchCanopy/WindEvent")
 n_spiders_per_team = 3
 metadata/_custom_type_script = "uid://vjxl4iy367xq"
 
-[node name="TeamA" parent="." unique_id=1437638294 node_paths=PackedStringArray("webs", "home_web") instance=ExtResource("11_pd16p")]
+[node name="TeamA" parent="." unique_id=1437638294 node_paths=PackedStringArray("shared_web") instance=ExtResource("11_pd16p")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.4602585, -4.7683716e-07, -2.8110838)
-webs = [NodePath("../BranchCanopy/Branches/LeftBranch/StartingWeb"), NodePath("../BranchCanopy/Branches/RightBranch/StartingWeb")]
 spider_scene = ExtResource("3")
-home_web = NodePath("../BranchCanopy/Branches/LeftBranch/StartingWeb")
+shared_web = NodePath("../BranchCanopy/Branches/LeftBranch/StartingWeb")
 
-[node name="TeamB" parent="." unique_id=1203086720 node_paths=PackedStringArray("webs", "home_web") instance=ExtResource("11_pd16p")]
+[node name="TeamB" parent="." unique_id=1203086720 node_paths=PackedStringArray("shared_web") instance=ExtResource("11_pd16p")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, -4.7683716e-07, 7.5)
-webs = [NodePath("../BranchCanopy/Branches/LeftBranch/StartingWeb"), NodePath("../BranchCanopy/Branches/RightBranch/StartingWeb")]
 spider_scene = ExtResource("3")
-home_web = NodePath("../BranchCanopy/Branches/RightBranch/StartingWeb")
+shared_web = NodePath("../BranchCanopy/Branches/LeftBranch/StartingWeb")
 
 [node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="." unique_id=1184262214]
 volume_db = -25.0

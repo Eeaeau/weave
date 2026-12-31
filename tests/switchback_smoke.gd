@@ -30,17 +30,18 @@ func _run() -> void:
 	arena.wind_event._path_random.seed = 42
 	for i in 2:
 		var team := manager.teams[i]
-		assert(team.home_web.find_faces().size() == 4 + i)
+		assert(team.shared_web == arena.catch_webs[0] and team.shared_web.find_faces().size() == 9)
 		for spider in team.spiders:
-			assert(spider._gait.support_web == team.home_web)
+			assert(spider._gait.support_web == team.shared_web)
 			var p := spider.global_position
 			assert(spider.is_on_web(Vector2(p.x, p.y)) and not spider.is_dead())
 		var hits := 0
 		for j in 128:
 			var point := arena.wind_event._sample_path(i)[1]
-			if not team.home_web.find_catch_face(point).is_empty():
+			if not team.shared_web.find_catch_face(point).is_empty():
 				hits += 1
 		assert(hits > 10)
+	_check_bridge(manager)
 	var actor := manager.teams[0].spiders[0]
 	actor.set_process(false)
 	var weapon := MatchState.new().create_item(3) as ProjectileWeapon3D
@@ -69,8 +70,8 @@ func _run() -> void:
 	walker.global_position = actor.global_position
 	await process_frame
 	await process_frame
-	assert(walker._gait.support_web == manager.teams[0].home_web)
-	assert(walker.silk_builder.owned_web == manager.teams[1].home_web)
+	assert(walker._gait.support_web == manager.teams[0].shared_web)
+	assert(walker.silk_builder.build_web == manager.teams[1].shared_web)
 	await create_timer(0.8).timeout
 	arena.free()
 	arena = MATCH.instantiate()
@@ -80,8 +81,51 @@ func _run() -> void:
 	assert(arena.map_id == "canopy" and get_nodes_in_group("switchback_cover").is_empty())
 	assert(not arena.has_node("AimGuide"))
 	for web in arena.catch_webs:
-		assert(web.find_faces().size() == 2 and web.edges.size() == 5)
+		assert(web.find_faces().size() == 4 and web.edges.size() == 10)
 	arena.free()
 	await create_timer(0.5).timeout
 	print("SWITCHBACK PASS: selection, spawns, wind, cover, aim and Canopy isolation")
 	quit()
+
+
+func _check_bridge(manager: MatchManager) -> void:
+	var web := manager.teams[0].shared_web
+	var left := manager.teams[0].spiders[1]
+	var right := manager.teams[1].spiders[1]
+	var branches := web.get_parent().get_parent()
+	var a := web.valid_nodes.find(branches.get_node("LeftBranch/WebAnchors/Spur"))
+	var b := web.valid_nodes.find(branches.get_node("RightBranch/WebAnchors/Anchor20"))
+	var start := web.valid_nodes[a].global_position
+	var end := web.valid_nodes[b].global_position
+	var middle := start.lerp(end, 0.5)
+	assert(not right.is_on_web(Vector2(middle.x, middle.y)))
+	var saved := MatchState.new().capture(manager.get_parent())
+	left.global_position = start
+	left.activate()
+	left.n_remaining_actions = 1
+	left.silk_builder.refresh_silk_build_options()
+	assert(left.silk_builder.is_bridge_selected())
+	assert(left.silk_builder.silk_target_indices[left.silk_builder.selected_silk_target_index] == b)
+	assert(left.try_build_selected_silk())
+	right.global_position = end
+	right.activate()
+	right.n_remaining_actions = 1
+	assert(not right.build_silk_strand(web, b, a))
+	assert(right.n_remaining_actions == 1 and right.silk_amount == 3)
+	_cross(left, 2, end)
+	_cross(right, 1, start)
+	assert(web.remove_edge(a, b))
+	assert(not right.is_on_web(Vector2(middle.x, middle.y)))
+	assert(right.build_silk_strand(web, a, b))
+	assert(MatchState.new().apply(manager.get_parent(), saved))
+
+
+func _cross(spider: PlayerSpider3D, held: int, goal: Vector3) -> void:
+	var move := PlayerCommand.new()
+	move.held = held
+	spider.remaining_movement = 10.0
+	for i in 480:
+		spider.simulate(1.0 / 60.0, move)
+		if spider.global_position.distance_to(goal) < 0.2:
+			return
+	assert(false, "Could not follow the bridge")

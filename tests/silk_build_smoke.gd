@@ -103,9 +103,9 @@ func _check_build_and_selection() -> bool:
 	web.position = Vector3.ZERO
 	root.add_child(web)
 	web.add_to_group("buildable_webs")
-	var opponent_web := _make_web()
-	root.add_child(opponent_web)
-	opponent_web.add_to_group("buildable_webs")
+	var unrelated_web := _make_web()
+	root.add_child(unrelated_web)
+	unrelated_web.add_to_group("buildable_webs")
 	spider.silk_builder.set_build_web(web)
 	spider.activate()
 	spider.position = Vector3(0.9, 0.0, 0.9)
@@ -120,11 +120,11 @@ func _check_build_and_selection() -> bool:
 	if check_ok:
 		check_ok = _check_strand_build(spider, spider_b, web)
 	if check_ok:
-		check_ok = _check_opponent_web_build(spider, opponent_web)
+		check_ok = _check_unrelated_web_build(spider, unrelated_web)
 	if check_ok:
 		check_ok = _check_permanent_action_slot(spider)
 	_free_nodes([web, spider])
-	_free_nodes([opponent_web])
+	_free_nodes([unrelated_web])
 	_free_nodes([spider_b])
 	return check_ok
 
@@ -301,7 +301,8 @@ func _check_build_release_keeps_next_spider_action() -> bool:
 	root.add_child(web)
 	var team := Team.new()
 	team.spider_scene = PLAYER_SCENE
-	team.home_web = web
+	web.add_edge(0, 1)
+	team.shared_web = web
 	root.add_child(team)
 	team.spawn_spiders(2)
 	await process_frame
@@ -318,21 +319,21 @@ func _check_build_release_keeps_next_spider_action() -> bool:
 	await process_frame
 	var next_turn_intact := (team.get_active_spider() == next_spider
 			and next_spider.n_remaining_actions == 1
-			and web.edges.size() == 1)
+			and web.edges.size() == 2)
 	_free_nodes([team, web])
 	if not kept_first_turn or not next_turn_intact:
 		return _fail("Building silk must not spend the next spider's action")
 	return true
 
 
-func _check_anchor_selection(spider: PlayerSpider3D, owned_web: Web3D) -> bool:
+func _check_anchor_selection(spider: PlayerSpider3D, build_web: Web3D) -> bool:
 	var builder := spider.silk_builder
 	builder.refresh_silk_build_options()
 	if builder.silk_source_web != null or not builder.silk_target_indices.is_empty():
 		return _fail("Silk targets must stay hidden until the spider reaches a web vertex")
-	spider.global_position = owned_web.valid_nodes[0].global_position
+	spider.global_position = build_web.valid_nodes[0].global_position
 	builder.refresh_silk_build_options()
-	if builder.silk_source_web != owned_web:
+	if builder.silk_source_web != build_web:
 		return _fail("A spider must build only on its team's assigned web")
 	if builder.silk_target_indices.size() < 3:
 		return _fail("Anchor cycling must expose every eligible target")
@@ -347,10 +348,10 @@ func _check_anchor_selection(spider: PlayerSpider3D, owned_web: Web3D) -> bool:
 		return _fail("Cancelling a strand preview must spend neither silk nor an action")
 	spider.selected_weapon_idx = 1
 	builder.update_preview()
-	return _check_preview(spider, owned_web)
+	return _check_preview(spider, build_web)
 
 
-func _check_preview(spider: PlayerSpider3D, owned_web: Web3D) -> bool:
+func _check_preview(spider: PlayerSpider3D, build_web: Web3D) -> bool:
 	var builder := spider.silk_builder
 	var preview := spider.get_node("SilkBuildAction/SilkPreview/SilkPreviewLine") as Sprite3D
 	if not preview.visible:
@@ -371,13 +372,13 @@ func _check_preview(spider: PlayerSpider3D, owned_web: Web3D) -> bool:
 	var target_index: int = builder.silk_target_indices[
 		builder.selected_silk_target_index
 	]
-	var target_position := owned_web.valid_nodes[target_index].global_position
-	var source_position := owned_web.valid_nodes[builder.silk_source_index].global_position
+	var target_position := build_web.valid_nodes[target_index].global_position
+	var source_position := build_web.valid_nodes[builder.silk_source_index].global_position
 	var preview_center := preview.get_parent_node_3d().global_position
 	var expected_center := (source_position + target_position) * 0.5
 	if preview_center.distance_to(expected_center) > 0.06:
 		return _fail("The strand preview must connect the selected existing vertices")
-	if owned_web.valid_nodes.size() != 4 or not owned_web.edges.is_empty():
+	if build_web.valid_nodes.size() != 4 or not build_web.edges.is_empty():
 		return _fail("A strand preview must not change the web graph")
 	return true
 
@@ -418,11 +419,11 @@ func _check_rejected_builds(spider: PlayerSpider3D, spider_b: PlayerSpider3D,
 	return true
 
 
-func _check_opponent_web_build(spider: PlayerSpider3D, opponent_web: Web3D) -> bool:
-	if spider.build_silk_strand(opponent_web, 0, 1):
-		return _fail("A direct build call must not modify the opposing team's web")
+func _check_unrelated_web_build(spider: PlayerSpider3D, unrelated_web: Web3D) -> bool:
+	if spider.build_silk_strand(unrelated_web, 0, 1):
+		return _fail("A direct build call must not modify a web outside the match")
 	if spider.silk_amount != 1 or spider.n_remaining_actions != 1:
-		return _fail("A rejected opposing-web build must not spend silk or an action")
+		return _fail("A rejected unrelated web build must not spend silk or an action")
 	return true
 
 
@@ -444,21 +445,21 @@ func _check_match_spawns() -> bool:
 		var team := match_scene.get_node(team_name) as Team
 		for spider in team.spiders:
 			spider.call("refresh_silk_build_options")
-			if spider.silk_builder.owned_web != team.home_web:
+			if spider.silk_builder.build_web != team.shared_web:
 				_stop_audio(match_scene)
 				match_scene.free()
-				return _fail("Each team must bind its spiders to its own starting web")
+				return _fail("Each spider must build on the shared map web")
 			if spider.silk_amount < 1:
 				_stop_audio(match_scene)
 				match_scene.free()
 				return _fail("Every spawned spider needs starter silk")
-			if not _can_reach_starting_build(team.home_web, spider):
+			if not _can_reach_starting_build(team.shared_web, spider):
 				_stop_audio(match_scene)
 				match_scene.free()
 				return _fail(
 					"Every spawned spider must be able to reach a legal starting web vertex"
 				)
-			if not _has_visible_starting_hint(team.home_web, spider):
+			if not _has_visible_starting_hint(team.shared_web, spider):
 				_stop_audio(match_scene)
 				match_scene.free()
 				return _fail(

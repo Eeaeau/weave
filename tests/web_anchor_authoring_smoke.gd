@@ -82,19 +82,13 @@ func _run() -> void:
 	current_scene = match_scene
 	await process_frame
 	var web_a := match_scene.get_node("BranchCanopy/Branches/LeftBranch/StartingWeb") as Web3D
-	var web_b := match_scene.get_node("BranchCanopy/Branches/RightBranch/StartingWeb") as Web3D
-	var discovered := (web_a.valid_nodes.size() == anchor_count * 2 + 2
-		and web_b.valid_nodes.size() == anchor_count * 2 + 2)
+	var discovered := web_a.valid_nodes.size() == anchor_count * 2 + 2
 	discovered = discovered and web_a.valid_nodes[0].name == "Anchor01"
-	discovered = discovered and web_b.valid_nodes[0].name == "Anchor01"
-	discovered = discovered and web_a.valid_nodes[0] != web_b.valid_nodes[0]
 	discovered = discovered and web_a.valid_nodes[anchor_count] == extra_anchor
-	discovered = discovered and web_a.valid_nodes[anchor_count + 1] == web_b.valid_nodes[0]
+	discovered = discovered and web_a.valid_nodes[anchor_count + 1].name == "Anchor01"
 	discovered = discovered and web_a.valid_nodes[anchor_count * 2 + 1] == extra_right_anchor
-	discovered = discovered and web_b.valid_nodes[anchor_count] == extra_right_anchor
-	discovered = discovered and web_b.valid_nodes[anchor_count + 1] == web_a.valid_nodes[0]
-	discovered = discovered and web_b.valid_nodes[anchor_count * 2 + 1] == extra_anchor
-	discovered = discovered and web_a.edges == web_b.edges
+	discovered = discovered and web_a.has_edge(0, 1)
+	discovered = discovered and web_a.has_edge(anchor_count + 1, anchor_count + 2)
 	var starting_web_support := true
 	for team_name in ["TeamA", "TeamB"]:
 		var team := match_scene.get_node(team_name) as Team

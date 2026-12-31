@@ -18,7 +18,6 @@ var _forest_trial := 0
 @onready var wind_event: WindEvent3D = $BranchCanopy/WindEvent
 @onready var catch_webs: Array[Web3D] = [
 	$BranchCanopy/Branches/LeftBranch/StartingWeb,
-	$BranchCanopy/Branches/RightBranch/StartingWeb,
 ]
 @onready var audio_stream_player: AudioStreamPlayer = $AudioStreamPlayer
 
@@ -92,20 +91,13 @@ func _play_random_track() -> void:
 	audio_stream_player.play()
 
 
-func _on_item_contact(item: Collectible3D, side: int, _local_point: Vector2,
+func _on_item_contact(item: Collectible3D, _side: int, _local_point: Vector2,
 		world_point: Vector3) -> void:
 	if (get_node("/root/OnlineSession").is_match_active()
 			and get_node("/root/GDSync").get_client_id()
 			!= get_node("/root/OnlineSession").host_id):
 		return
-	var preferred_web := catch_webs[side] if side >= 0 and side < catch_webs.size() else null
-	var candidate_webs: Array[Web3D] = []
-	if preferred_web != null:
-		candidate_webs.append(preferred_web)
 	for web in catch_webs:
-		if web != preferred_web:
-			candidate_webs.append(web)
-	for web in candidate_webs:
 		var face_key := web.find_catch_face(world_point)
 		if face_key.is_empty():
 			continue

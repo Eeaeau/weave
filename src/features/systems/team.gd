@@ -1,8 +1,7 @@
 class_name Team extends Node3D
 
-@export var webs: Array[Web3D] = []
 @export var spider_scene: PackedScene
-@export var home_web: Web3D
+@export var shared_web: Web3D
 
 var spiders: Array[PlayerSpider3D] = []
 var spawn_offset: Vector3 = Vector3(0.5, 0, 0)
@@ -45,11 +44,12 @@ func spawn_spiders(number: int) -> void:
 	for i in range(number):
 		var instance: PlayerSpider3D = spider_scene.instantiate()
 		instance.position = spawn_position
-		instance.webs = webs
-		instance.get_node("SpiderRig/LegController").support_web = home_web
+		if shared_web:
+			instance.webs = [shared_web]
+		instance.get_node("SpiderRig/LegController").support_web = shared_web
 		instance.network_controlled = _network_controlled
 		add_child(instance)
-		instance.call_deferred("set_build_web", home_web)
+		instance.call_deferred("set_build_web", shared_web)
 		spiders.append(instance)
 		instance.deactivate()
 		spawn_position += spawn_offset

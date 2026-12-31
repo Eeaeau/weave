@@ -183,7 +183,7 @@ func _apply_actor(spider: PlayerSpider3D, values: Dictionary) -> void:
 	builder.cover_mode = values.build.cover_mode
 	builder.cover_edge = values.build.edge
 	builder.silk_source_index = values.build.source
-	builder.silk_source_web = builder.owned_web if values.build.source >= 0 else null
+	builder.silk_source_web = builder.build_web if values.build.source >= 0 else null
 	builder.silk_target_indices.assign(values.build.targets)
 	builder.selected_silk_target_index = values.build.selected
 	spider._update_weapon_pose()
@@ -259,7 +259,7 @@ func _valid_actors(manager: MatchManager, state: Dictionary) -> bool:
 			count += 1
 			var values: Variant = state.actors.get("%d:%d" % [team_index, index])
 			if not values is Dictionary or not _valid_actor(values) \
-					or not _valid_build(values.get("build"), team.home_web):
+					or not _valid_build(values.get("build"), team.shared_web):
 				return false
 	return count == state.actors.size()
 
