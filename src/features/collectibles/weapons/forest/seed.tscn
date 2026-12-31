@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/features/collectibles/weapons/rocket_projectile.tscn" id="1"]
+[ext_resource type="Script" path="res://src/features/collectibles/weapons/forest/forest_shot.gd" id="2"]
+[ext_resource type="Texture2D" path="res://src/features/collectibles/weapons/forest/seed.svg" id="3"]
+
+[node name="seed" instance=ExtResource("1")]
+script = ExtResource("2")
+damage = 0.0
+explosion_damage = 0.0
+launch_speed_multiplier = 2.0
+kind = 6
+
+[node name="Sprite3D" parent="." index="0"]
+transform = Transform3D(0.6, 0, 0, 0, 0.6, 0, 0, 0, 0.6, 0, 0, 0)
+texture = ExtResource("3")
+billboard = 1
+
+[node name="AnimatedSprite3D" parent="." index="1"]
+visible = false
+
+[node name="ShadowComponent" parent="." index="4"]
+visible = false
+
+[node name="AnimatedExplosion" parent="." index="6"]
+transform = Transform3D(0.28, 0, 0, 0, 0.28, 0, 0, 0, 0.28, 0, 0, 0)
+billboard = 1

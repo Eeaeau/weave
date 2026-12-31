@@ -20,7 +20,7 @@ jobs:
       - name: Install Godot
         uses: chickensoft-games/setup-godot@f166999204a4f2722c6fe042fbaa3b3ea0d9c789 # v2.4.1
         with:
-          version: 4.7.2
+          version: 4.8.0
           use-dotnet: false
 
       - name: Install Blender
@@ -37,7 +37,7 @@ jobs:
             '' \
             '[resource]' \
             "filesystem/import/blender/blender_path = \"$blender_path\"" \
-            > "$HOME/.config/godot/editor_settings-4.7.tres"
+            > "$HOME/.config/godot/editor_settings-4.8.tres"
 
       - name: Run project checks
         run: python3 tools/check.py

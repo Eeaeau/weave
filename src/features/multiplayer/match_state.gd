@@ -3,6 +3,8 @@ extends RefCounted
 
 const PRECISION := 100000.0
 const INVENTORY_TYPES := [0, 1, 2, 3, 7, 8]
+const FOREST := preload("res://src/game/forest_trial.gd")
+const FOREST_START := 9
 const ENTRY_PATHS := [
 	"res://src/features/wind/entries/pebble.tres",
 	"res://src/features/wind/entries/rocket_launcher.tres",
@@ -34,6 +36,8 @@ func capture(arena: WebMatch3D) -> Dictionary:
 		"team": manager.active_team_idx, "wind": manager.waiting_for_wind,
 		"round": manager._round_number, "finished": manager.finished,
 		"winner": manager.winner_team}}
+	if arena.has_node("Forest"):
+		state.turn.leaves = arena.get_node("Forest").durability()
 	for team_index in range(manager.teams.size()):
 		var team := manager.teams[team_index]
 		state.teams[str(team_index)] = team.active_spider_idx
@@ -84,6 +88,8 @@ func _capture_caught(web: Web3D, web_index: int, result: Dictionary) -> void:
 
 
 func item_type(item: Collectible3D) -> int:
+	if item.has_meta("forest"):
+		return FOREST_START + int(item.get_meta("forest"))
 	for index in range(scenes.size()):
 		if scenes[index].resource_path == item.scene_file_path \
 				and (item.collectible == null or item_data[index] == item.collectible):
@@ -92,6 +98,8 @@ func item_type(item: Collectible3D) -> int:
 
 
 func create_item(type_id: int) -> Collectible3D:
+	if _forest_type(type_id):
+		return FOREST.make_weapon(type_id - FOREST_START)
 	if type_id < 0 or type_id >= scenes.size():
 		return null
 	var item := scenes[type_id].instantiate() as Collectible3D
@@ -102,6 +110,8 @@ func create_item(type_id: int) -> Collectible3D:
 func apply(arena: WebMatch3D, state: Dictionary) -> bool:
 	if not _valid_state(arena, state):
 		return false
+	if arena.has_node("Forest"):
+		arena.get_node("Forest").apply_durability(state.turn.leaves)
 	var manager := arena.get_node("MatchManager") as MatchManager
 	for index in range(arena.catch_webs.size()):
 		var web := arena.catch_webs[index]
@@ -207,6 +217,13 @@ func _valid_state(arena: WebMatch3D, state: Dictionary) -> bool:
 	for section in ["actors", "teams", "webs", "caught", "turn"]:
 		if not state.get(section) is Dictionary:
 			return false
+	if arena.has_node("Forest"):
+		var leaves: Variant = state.turn.get("leaves")
+		if not leaves is Array or leaves.size() != 2:
+			return false
+		for value in leaves:
+			if not _bounded_int(value, 0, 3):
+				return false
 	var manager := arena.get_node("MatchManager") as MatchManager
 	if state.teams.size() != manager.teams.size() or state.webs.size() != arena.catch_webs.size() \
 			or state.caught.size() > 256:
@@ -248,15 +265,19 @@ func _valid_build(value: Variant, web: Web3D) -> bool:
 	return true
 
 
+func _forest_type(id: int) -> bool:
+	return id >= FOREST_START and id < FOREST_START + FOREST.SCENES.size()
+
+
 func _valid_actor(values: Dictionary) -> bool:
 	if not _valid_vector(values.get("position")) or not values.get("active") is bool \
 			or not values.get("inventory") is Array:
 		return false
 	var inventory: Array = values.inventory
-	if inventory.size() < 2 or inventory.size() > 64 or inventory[0] != 0 or inventory[1] != 1:
+	if inventory.size() < 2 or inventory.size() > 5 or inventory[0] != 0 or inventory[1] != 1:
 		return false
 	for type_id in inventory:
-		if not type_id is int or type_id not in INVENTORY_TYPES:
+		if not type_id is int or (type_id not in INVENTORY_TYPES and not _forest_type(type_id)):
 			return false
 	for key in ["health", "movement", "actions", "silk", "selected"]:
 		if not _bounded_int(values.get(key), 0, 100_000_000):

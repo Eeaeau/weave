@@ -75,6 +75,7 @@ func _physics_process(delta: float) -> void:
 	for projectile in projectiles:
 		projectile.set_process(false)
 		projectile._process(delta)
+	_projectiles.sync_motion(delta)
 	_manager.check_match_result()
 	if not _manager.waiting_for_wind and projectiles.is_empty():
 		for team in _manager.teams:
@@ -114,6 +115,12 @@ func _poll_input(delta: float) -> void:
 			submit_command(command)
 		return
 	if active_owner_id != GDSync.get_client_id():
+		return
+	if _projectiles.crawler() != null:
+		if command.action_pressed and not _pause_menu.visible:
+			var trigger := COMMAND.new()
+			trigger.held = 64
+			submit_command(trigger)
 		return
 	_blocked_held &= command.held
 	command.held &= ~_blocked_held
@@ -210,7 +217,15 @@ func _accept_command(sender: int, packet: Dictionary) -> void:
 	else:
 		var spider := _active_spider()
 		var guided: bool = _projectiles.has_guided_rocket()
-		if guided and not _valid_guidance_command(packet):
+		var crawler: Projectile3D = _projectiles.crawler()
+		if crawler != null:
+			if spider != null and packet.get("held") == 64 and packet.get("select") == -1 \
+					and packet.get("cycle") == 0 and packet.get("cancel") == false:
+				result = _authority.accept(sender, packet, spider.weapons.size())
+				if result.accepted:
+					_authority.take_command()
+					crawler.hit(null)
+		elif guided and not _valid_guidance_command(packet):
 			result.reason = "Only steering is available during guided flight"
 		elif spider != null and not spider.is_dead() \
 				and (spider.n_remaining_actions > 0 or guided):

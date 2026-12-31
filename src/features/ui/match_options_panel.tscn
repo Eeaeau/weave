@@ -56,6 +56,11 @@ max_value = 12.0
 value = 3.0
 alignment = 1
 
+[node name="Forest" type="OptionButton" parent="Content"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 40)
+
 [node name="SettingsNote" type="Label" parent="Content"]
 unique_name_in_owner = true
 layout_mode = 2

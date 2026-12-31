@@ -6,7 +6,7 @@ const CODE_ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const LOBBY_PREFIX := "spiders-v1-"
 const PLAYER_LIMIT := 2
 const PROTOCOL_VERSION := 1
-const CONTENT_VERSION := "spiders-online-9-fire-guided"
+const CONTENT_VERSION := "spiders-online-10-forest"
 const READY_COUNTDOWN_SECONDS := 3.0
 const KEY_STORE := preload("res://addons/GD-Sync/Scripts/KeyStore.gd")
 const OPTIONS := preload("res://src/game/match_options.gd")
@@ -73,13 +73,15 @@ func countdown_remaining() -> float:
 	return maxf(0.0, _countdown_ends_at - GDSync.get_multiplayer_time())
 
 
-func set_match_settings(drops: int, map_id: String = "canopy") -> bool:
+func set_match_settings(drops: int, map_id: String = "canopy", forest: int = 0) -> bool:
 	if state != "in_lobby" or host_id < 0 or GDSync.get_client_id() != host_id:
 		return false
 	var next := { "map": map_id, "drops": drops, "revision": match_settings.revision + 1 }
+	next.forest = forest
 	if not _valid_settings(next):
 		return false
-	if drops == match_settings.drops and map_id == match_settings.map:
+	if (drops == match_settings.drops and map_id == match_settings.map
+			and forest == match_settings.forest):
 		return true
 	match_settings = next
 	ready_players.clear()
@@ -88,7 +90,7 @@ func set_match_settings(drops: int, map_id: String = "canopy") -> bool:
 
 
 func _valid_settings(value: Variant) -> bool:
-	return OPTIONS.valid(value) and value.size() == 3 \
+	return OPTIONS.valid(value) and value.size() == 4 and value.has("forest") \
 		and value.get("revision") is int and value.revision >= 0 and value.revision <= 1_000_000
 
 

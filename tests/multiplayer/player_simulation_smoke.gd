@@ -7,6 +7,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var arena = load("res://src/game/web_match.tscn").instantiate()
+	# Simulation runs with the scene paused, including its audio players.
+	arena.sound_tracks.clear()
 	root.add_child(arena)
 	current_scene = arena
 	await process_frame

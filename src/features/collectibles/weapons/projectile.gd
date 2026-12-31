@@ -18,6 +18,7 @@ var ready_for_removal: bool = false
 var source_hurtbox: Hurtbox3D
 var _launch_position: Vector3
 var network_replica := false
+var absorbed := false
 
 
 # Called when the node enters the scene tree for the first time.
@@ -36,10 +37,28 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if freeze or network_replica:
 		return
-	global_position += velocity * delta + Vector3.DOWN * 4.905 * delta * delta
+	var destination := global_position + velocity * delta + Vector3.DOWN * 4.905 * delta * delta
+	if not move_through_cover(destination):
+		return
 	velocity.y -= 9.81 * delta
 	if global_position.y <= despawn_below_y:
 		hit(null)
+
+
+func move_through_cover(destination: Vector3) -> bool:
+	var nearest := INF
+	var barrier: Area3D
+	for leaf in get_tree().get_nodes_in_group("leaf_cover"):
+		var fraction: float = leaf.crossing(global_position, destination)
+		if fraction < nearest:
+			barrier = leaf
+			nearest = fraction
+	if barrier != null:
+		global_position = global_position.lerp(destination, nearest)
+		_hitbox_entered(barrier)
+		return false
+	global_position = destination
+	return true
 
 
 func hit(hurtbox: Hurtbox3D) -> void:
@@ -120,7 +139,13 @@ func explode() -> void:
 
 
 func _hitbox_entered(area: Area3D) -> void:
-	if network_replica:
+	if network_replica or freeze:
+		return
+	if area.is_in_group("leaf_cover") and area.absorb():
+		absorbed = true
+		freeze = true
+		impacted.emit(global_position)
+		queue_free()
 		return
 	if (area.is_in_group("web_anchor_hitboxes")
 			or area.is_in_group("projectile_blockers")):

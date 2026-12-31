@@ -44,6 +44,8 @@ Choose **Play > Local** for a shared-screen match with the same game settings. S
 
 ## Local checks and export
 
-Run `python tools/check.py` on Windows, Linux, or macOS. It finds Godot on common paths, downloads a pinned and checksum-verified gdstyle binary on first use, checks GDScript formatting and warnings, imports the project, loads resources, and runs scene and menu smoke checks. Python and Godot must already be installed. Pass `--godot /path/to/godot` if needed. The download and check outputs live under ignored `build/`.
+Run `python tools/check.py` on Windows, Linux, or macOS with Python and Godot 4.7.x or 4.8.x installed. Pass `--godot /path/to/godot` if needed. The checker downloads a pinned and checksum-verified gdstyle binary, checks formatting and warnings, imports the project, then runs gameplay, menu and multiplayer tests. Logs and tools live under ignored `build/`.
+
+For a focused multiplayer check, run `python tools/check_multiplayer.py --scenario forest` to test mixed weapons and leaf cover or use `--scenario forest-crawler` to test guest detonation. Each starts a local host and guest. In the lobby, the host can select Forest and players can equip their weapon with **3**. Each leaf blocks up to three shots and loses one pip each round.
 
 The itch.io workflow builds and deploys changes on `main` after checks pass. Configure its encrypted Actions secrets before enabling deployment; see [itch deployment](docs/itch_deploy.md). Feature builds can be run manually. GitHub quality checks run on pull requests or manually, while local checks are available for every edit. Godot's `.godot/` cache and other machine-specific files are ignored.

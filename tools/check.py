@@ -183,8 +183,8 @@ def main() -> int:
 
     godot = find_godot(args.godot)
     gdstyle = find_gdstyle(args.gdstyle)
-    if not run([str(godot), "--version"]).startswith("4.7."):
-        raise RuntimeError("This template expects Godot 4.7.x. Pass --godot for that version.")
+    if not run([str(godot), "--version"]).startswith(("4.7.", "4.8.")):
+        raise RuntimeError("Weave supports Godot 4.7.x and 4.8.x. Set --godot to a supported executable.")
     if GDSTYLE_VERSION not in run([str(gdstyle), "--version"]):
         raise RuntimeError(f"This template expects gdstyle {GDSTYLE_VERSION}.")
 
@@ -202,6 +202,7 @@ def main() -> int:
         ("insect_pickup_smoke", "INSECT PICKUP PASS:"),
         ("weapon_self_hit_smoke", "WEAPON SELF HIT PASS:"),
         ("match_fire_smoke", "MATCH FIRE PASS:"),
+        ("forest_smoke", "FOREST PASS:"),
         ("guided_rocket_smoke", "GUIDED ROCKET PASS:"),
         ("guided_replication_smoke", "GUIDED REPLICATION PASS:"),
         ("combat_layout_smoke", "COMBAT LAYOUT PASS:"),
@@ -280,7 +281,7 @@ def main() -> int:
         marker="MULTIPLAYER PASS:",
         timeout=65,
     )
-    for scenario in ("guided-host", "guided-guest"):
+    for scenario in ("guided-host", "guided-guest", "forest", "forest-crawler"):
         run(
             [sys.executable, "tools/check_multiplayer.py", "--godot", str(godot),
              "--scenario", scenario, "--host-fps", "24", "--guest-fps", "144", "--latency-ms", "60"],

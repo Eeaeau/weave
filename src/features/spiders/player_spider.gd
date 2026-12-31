@@ -269,6 +269,8 @@ func pick_up(collectible: Collectible3D) -> bool:
 		_update_burn_visual()
 		return true
 	if collectible is Weapon3D:
+		if weapons.size() >= 5:
+			return false
 		weapons.append(collectible)
 		call_deferred("_attach_weapon", collectible)
 		return true

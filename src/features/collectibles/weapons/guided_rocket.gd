@@ -20,7 +20,8 @@ func _process(delta: float) -> void:
 		return
 	var step := minf(maxf(delta, 0.0), maxf(0.0, flight_limit - flight_age))
 	var motion := sample_flight(global_position, velocity, steering * turn_speed, step)
-	global_position = motion.position
+	if not move_through_cover(motion.position):
+		return
 	velocity = motion.velocity
 	if global_position.distance_to(_launch_position) >= launch_ally_grace_distance:
 		launch_ally_grace_distance = 0.0

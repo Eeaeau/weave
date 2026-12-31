@@ -4,10 +4,15 @@ signal event_ready(payload: Dictionary)
 
 const STATE := preload("res://src/features/multiplayer/match_state.gd")
 const GUIDED := preload("res://src/features/collectibles/weapons/guided_rocket.gd")
+const FOREST := preload("res://src/game/forest_trial.gd")
+const SHOT := preload("res://src/features/collectibles/weapons/forest/forest_shot.gd")
 const SCENES := [
 	preload("res://src/features/collectibles/weapons/pebble_projectile.tscn"),
 	preload("res://src/features/collectibles/weapons/rocket_projectile.tscn"),
 	preload("res://src/features/collectibles/weapons/guided_rocket_projectile.tscn"),
+] + FOREST.SCENES + [
+	preload("res://src/features/collectibles/weapons/forest/seed.tscn"),
+	preload("res://src/features/collectibles/weapons/forest/falling_cone.tscn"),
 ]
 const MAX_ACTIVE := 32
 
@@ -18,6 +23,7 @@ var _sequence := 0
 var _latest_id := 0
 var _descriptions: Dictionary = {}
 var _nodes: Dictionary = {}
+var _motion_time := 0.0
 
 
 func setup(arena: Node, host: bool, clock: Callable) -> void:
@@ -77,11 +83,36 @@ func has_guided_rocket() -> bool:
 	return false
 
 
+func crawler() -> Projectile3D:
+	for shot in _nodes.values():
+		if shot is SHOT and shot.kind == SHOT.Kind.CATERPILLAR and not shot.freeze:
+			return shot
+	return null
+
+
+func sync_motion(delta: float) -> void:
+	_motion_time += delta
+	if not _host or _motion_time < 0.08:
+		return
+	_motion_time = 0.0
+	for id in _nodes:
+		var shot: Projectile3D = _nodes[id]
+		if (shot is SHOT and shot.kind in [SHOT.Kind.ACORN, SHOT.Kind.CATERPILLAR]
+				and not shot.freeze):
+			var desc: Dictionary = _descriptions[id]
+			desc.position = STATE.pack_vector(shot.global_position)
+			desc.velocity = STATE.pack_vector(shot.velocity)
+			desc.time = float(_clock.call())
+			var event := desc.duplicate()
+			event.action = "motion"
+			event_ready.emit(event)
+
+
 func _on_impact(point: Vector3, id: int) -> void:
 	if not _descriptions.has(id) or _descriptions[id].has("impact"):
 		return
 	var impact := {"action": "impact", "id": id, "position": STATE.pack_vector(point),
-		"time": float(_clock.call())}
+		"time": float(_clock.call()), "absorbed": _nodes[id].absorbed}
 	_descriptions[id]["impact"] = impact
 	event_ready.emit(impact)
 
@@ -98,9 +129,15 @@ func receive(payload: Dictionary) -> void:
 		return
 	var id: int = payload.id
 	match payload.get("action"):
+		"motion":
+			if (_nodes.has(id) and not _nodes[id].freeze and _valid_launch(payload)
+					and payload.type == _descriptions[id].type
+					and payload.time >= _descriptions[id].time):
+				_descriptions[id] = payload.duplicate(true)
+				_descriptions[id].action = "launch"
 		"steer":
-			if (_nodes.has(id) and _descriptions[id].type == 2 and not _nodes[id].freeze
-					and _valid_launch(payload) and payload.type == 2
+			if (_nodes.has(id) and _nodes[id] is GUIDED and not _nodes[id].freeze
+					and _valid_launch(payload) and payload.type == _descriptions[id].type
 					and payload.steer_revision > _descriptions[id].steer_revision
 					and payload.time >= _descriptions[id].time):
 				_descriptions[id] = payload.duplicate(true)
@@ -111,12 +148,20 @@ func receive(payload: Dictionary) -> void:
 				_latest_id = id
 				_create(payload)
 		"impact":
-			if _nodes.has(id) and _valid_impact(payload):
+			if _nodes.has(id) and not _nodes[id].freeze and _valid_impact(payload):
 				_descriptions[id]["impact"] = payload.duplicate(true)
-				_nodes[id].present_impact(STATE.unpack_vector(payload.position))
+				_present_impact(_nodes[id], payload)
 		"remove":
 			_latest_id = maxi(_latest_id, id)
 			_remove(id)
+
+
+func _present_impact(shot: Projectile3D, impact: Dictionary) -> void:
+	if impact.get("absorbed", false):
+		shot.freeze = true
+		shot.hide()
+	else:
+		shot.present_impact(STATE.unpack_vector(impact.position))
 
 
 func _create(description: Dictionary) -> void:
@@ -130,7 +175,7 @@ func _create(description: Dictionary) -> void:
 	_nodes[description.id] = projectile
 	_descriptions[description.id] = description.duplicate(true)
 	if description.has("impact"):
-		projectile.present_impact(STATE.unpack_vector(description.impact.position))
+		_present_impact(projectile, description.impact)
 	present()
 
 
@@ -154,6 +199,9 @@ func present() -> void:
 			projectile.global_position = motion.position
 			projectile.velocity = motion.velocity
 			projectile.face_velocity()
+			continue
+		if projectile is SHOT and projectile.kind == SHOT.Kind.CATERPILLAR:
+			projectile.global_position = STATE.unpack_vector(description.position)
 			continue
 		projectile.global_position = STATE.unpack_vector(description.position) \
 			+ STATE.unpack_vector(description.velocity) * elapsed \
@@ -195,13 +243,13 @@ func _valid_launch(value: Dictionary) -> bool:
 		and STATE._valid_vector(value.get("velocity")) \
 		and STATE._valid_vector(value.get("rotation")) \
 		and value.get("time") is float and is_finite(value.time) \
-		and (value.type != 2 or _valid_guidance(value)) \
+		and (value.type not in [2, 5] or _valid_guidance(value)) \
 		and (not value.has("impact") \
 			or (value.impact is Dictionary and _valid_impact(value.impact)))
 
 
 func _valid_impact(value: Dictionary) -> bool:
-	return STATE._valid_vector(value.get("position")) \
+	return value.get("absorbed", false) is bool and STATE._valid_vector(value.get("position")) \
 		and value.get("time") is float and is_finite(value.time)
 
 

@@ -8,6 +8,7 @@ const OPTIONS := preload("res://src/game/match_options.gd")
 @export var sound_tracks: Array[AudioStream]
 
 var _current_track_index := -1
+var _forest_trial := 0
 
 ## Composes the 3D arena, actors, web, collectible markers, and reusable UI.
 
@@ -23,10 +24,12 @@ var _current_track_index := -1
 
 func _enter_tree() -> void:
 	if get_node("/root/OnlineSession").is_match_active():
+		_forest_trial = get_node("/root/OnlineSession").match_config.settings.forest
 		return
 	var local_options: Dictionary = OPTIONS.consume_local(get_tree())
 	if not local_options.is_empty():
 		get_node("BranchCanopy/WindEvent").group_size = local_options.drops
+		_forest_trial = local_options.get("forest", 0)
 
 
 func _ready() -> void:
@@ -38,6 +41,11 @@ func _ready() -> void:
 	wind_event.item_contact.connect(_on_item_contact)
 	audio_stream_player.finished.connect(_on_audio_finished)
 	_play_random_track()
+	if _forest_trial > 0:
+		var trial := preload("res://src/game/forest_trial.gd").new()
+		trial.name = "Forest"
+		add_child(trial)
+		trial.setup($MatchManager, _forest_trial)
 	if get_node("/root/OnlineSession").is_match_active():
 		_attach_multiplayer.call_deferred()
 
