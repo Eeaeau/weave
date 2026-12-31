@@ -32,6 +32,7 @@ func _run() -> void:
 		var team := manager.teams[i]
 		assert(team.home_web.find_faces().size() == 4 + i)
 		for spider in team.spiders:
+			assert(spider._gait.support_web == team.home_web)
 			var p := spider.global_position
 			assert(spider.is_on_web(Vector2(p.x, p.y)) and not spider.is_dead())
 		var hits := 0
@@ -62,6 +63,14 @@ func _run() -> void:
 	shot.impacted.connect(func(point: Vector3) -> void: impacts.append(point))
 	await create_timer(1.0).timeout
 	assert(not impacts.is_empty() and expected.distance_to(impacts[0]) < 1.0)
+	var walker := manager.teams[1].spiders[0]
+	assert(not walker._gait.history.is_empty())
+	walker.network_controlled = true
+	walker.global_position = actor.global_position
+	await process_frame
+	await process_frame
+	assert(walker._gait.support_web == manager.teams[0].home_web)
+	assert(walker.silk_builder.owned_web == manager.teams[1].home_web)
 	await create_timer(0.8).timeout
 	arena.free()
 	arena = MATCH.instantiate()

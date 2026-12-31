@@ -46,6 +46,7 @@ func spawn_spiders(number: int) -> void:
 		var instance: PlayerSpider3D = spider_scene.instantiate()
 		instance.position = spawn_position
 		instance.webs = webs
+		instance.get_node("SpiderRig/LegController").support_web = home_web
 		instance.network_controlled = _network_controlled
 		add_child(instance)
 		instance.call_deferred("set_build_web", home_web)

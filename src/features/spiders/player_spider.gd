@@ -72,6 +72,7 @@ func _process(delta: float) -> void:
 			ignore_inventory_release = Input.is_action_pressed("action")
 		simulate(delta, command)
 	else:
+		_sync_footing()
 		update_presentation()
 
 
@@ -79,8 +80,7 @@ func simulate(delta: float, command: PlayerCommand) -> void:
 	if match_finished:
 		return
 
-	if not webs.is_empty() and not is_on_web(Vector2(global_position.x, global_position.y)) \
-			and health > 0:
+	if not _sync_footing() and health > 0:
 		take_damage(1)
 
 	update_presentation()
@@ -226,28 +226,49 @@ func update_presentation() -> void:
 			silk_builder.hide_preview()
 
 
+## Replicas receive positions without simulating movement. Keep overlapping webs
+## stable by preferring the current strands until the spider leaves them.
+func _sync_footing() -> bool:
+	if webs.is_empty():
+		return true
+	var point := Vector2(global_position.x, global_position.y)
+	var current := _gait.support_web as Web3D
+	if current in webs and _supports_point(current, point):
+		return true
+	for web in webs:
+		if web != current and _supports_point(web, point):
+			_gait.support_web = web
+			return true
+	return false
+
+
 func is_on_web(pos: Vector2) -> bool:
 	for web in webs:
-		var triangles = web.get_triangles()
+		if _supports_point(web, pos):
+			return true
+	return false
 
-		for triangle in triangles:
-			if Geometry2D.is_point_in_polygon(pos, PackedVector2Array(triangle)):
-				return true
 
-		# Face boundaries remain walkable strands after a triangle is filled.
-		for edge in web.edges:
-			if (edge.x < 0 or edge.x >= web.valid_nodes.size()
-					or edge.y < 0 or edge.y >= web.valid_nodes.size()):
-				continue
-			var start := web.valid_nodes[edge.x]
-			var end := web.valid_nodes[edge.y]
-			if not is_instance_valid(start) or not is_instance_valid(end):
-				continue
-			if is_point_on_line_segment(pos,
-					Vector2(start.global_position.x, start.global_position.y),
-					Vector2(end.global_position.x, end.global_position.y), 0.15):
-				return true
+func _supports_point(web: Web3D, pos: Vector2) -> bool:
+	var triangles = web.get_triangles()
 
+	for triangle in triangles:
+		if Geometry2D.is_point_in_polygon(pos, PackedVector2Array(triangle)):
+			return true
+
+	# Face boundaries remain walkable strands after a triangle is filled.
+	for edge in web.edges:
+		if (edge.x < 0 or edge.x >= web.valid_nodes.size()
+				or edge.y < 0 or edge.y >= web.valid_nodes.size()):
+			continue
+		var start := web.valid_nodes[edge.x]
+		var end := web.valid_nodes[edge.y]
+		if not is_instance_valid(start) or not is_instance_valid(end):
+			continue
+		if is_point_on_line_segment(pos,
+				Vector2(start.global_position.x, start.global_position.y),
+				Vector2(end.global_position.x, end.global_position.y), 0.15):
+			return true
 	return false
 
 
