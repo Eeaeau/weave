@@ -11,38 +11,57 @@
 
 [node name="BranchVisual" type="Node3D"]
 
-[node name="Left2" type="Sprite3D" parent="." unique_id=836908507]
-transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, -0.24559072)
-texture = ExtResource("8_pj3w8")
+[node name="Background" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.55)
 
-[node name="Left3" type="Sprite3D" parent="." unique_id=1792426267]
-transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, -0.3531671)
+[node name="UpperBough" type="Sprite3D" parent="Background" unique_id=1792426267]
+transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, 0)
+modulate = Color(1, 0.93, 1, 0.68)
 texture = ExtResource("9_wesyk")
+metadata/contact = "Anchor12"
+metadata/offset_px = Vector2(-1, -6)
 
-[node name="Left4" type="Sprite3D" parent="." unique_id=1430825515]
-transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, 0.4311652)
-texture = ExtResource("10_p03h0")
+[node name="LowFork" type="Sprite3D" parent="Background" unique_id=850271987]
+transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, 0)
+modulate = Color(1, 0.93, 1, 0.68)
+texture = ExtResource("16_1t75y")
 
-[node name="Left5" type="Sprite3D" parent="." unique_id=508542271]
-transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, 0.04173038)
+[node name="WebGround" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="Trunk" type="Sprite3D" parent="WebGround" unique_id=836908507]
+transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, 0)
+modulate = Color(1, 1, 1, 1)
+texture = ExtResource("8_pj3w8")
+metadata/contact = "Anchor04"
+metadata/offset_px = Vector2(-6, -7)
+
+[node name="OuterFork" type="Sprite3D" parent="WebGround" unique_id=508542271]
+transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, 0)
+modulate = Color(1, 1, 1, 1)
 texture = ExtResource("11_svy6o")
 
-[node name="Left6" type="Sprite3D" parent="." unique_id=1300594007]
-transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.7830114, 2.2534776, 2.662702)
-texture = ExtResource("12_jddeu")
-
-[node name="Left7" type="Sprite3D" parent="." unique_id=1299224368]
-transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, 1.8010993)
-texture = ExtResource("12_jddeu")
-
-[node name="Left8" type="Sprite3D" parent="." unique_id=1585627520]
-transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, 0.6029792)
-texture = ExtResource("13_1lowl")
-
-[node name="Left10" type="Sprite3D" parent="." unique_id=458013759]
-transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, 0.040906407)
+[node name="InnerFork" type="Sprite3D" parent="WebGround" unique_id=458013759]
+transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, 0)
+modulate = Color(1, 1, 1, 1)
 texture = ExtResource("15_t7dkw")
+metadata/contact = "Anchor10"
+metadata/offset_px = Vector2(0, -6)
 
-[node name="Left11" type="Sprite3D" parent="." unique_id=850271987]
-transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, -0.7091546)
-texture = ExtResource("16_1t75y")
+[node name="Foreground" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.55)
+
+[node name="UpperFork" type="Sprite3D" parent="Foreground" unique_id=1430825515]
+transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, 0)
+modulate = Color(0.59, 0.49, 0.54, 1)
+texture = ExtResource("10_p03h0")
+
+[node name="BarkTwig" type="Sprite3D" parent="Foreground" unique_id=1299224368]
+transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, 0)
+modulate = Color(0.59, 0.49, 0.54, 1)
+texture = ExtResource("12_jddeu")
+
+[node name="NearFork" type="Sprite3D" parent="Foreground" unique_id=1585627520]
+transform = Transform3D(0.509, 0, 0, 0, 0.509, 0, 0, 0, 0.509, -4.75933, 2.245604, 0)
+modulate = Color(0.59, 0.49, 0.54, 1)
+texture = ExtResource("13_1lowl")

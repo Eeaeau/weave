@@ -21,6 +21,7 @@ func _run() -> void:
 	var forest := layers.get_node("MidForest4") as Sprite3D
 	var okay := _check_artwork(sky, sun, forest, camera)
 	okay = _check_parallax(layers, camera, sky, forest) and okay
+	okay = _check_tree(map, camera) and okay
 	okay = _check_sky_gradient(sky) and okay
 	okay = _check_environment(map) and okay
 	_stop_audio(match_scene)
@@ -65,6 +66,41 @@ func _check_parallax(layers: BackgroundParallax3D, camera: Camera3D,
 			or not is_equal_approx(forest.global_position.z, forest_before.z)):
 		return _fail("Parallax must leave layer depth unchanged")
 	return true
+
+
+func _check_tree(map: BranchCanopy3D, camera: Camera3D) -> bool:
+	var origin := camera.global_position
+	for x in [-18.0, 18.0]:
+		camera.global_position = origin + Vector3(x, 5, 0)
+		map._process(0.0)
+		for branch in map.get_node("Branches").get_children():
+			var visual := branch.get_node("BranchVisual")
+			var trunk := visual.get_node("WebGround/Trunk") as Sprite3D
+			var front := visual.get_node("Foreground/NearFork") as Sprite3D
+			var back := visual.get_node("Background/UpperBough") as Sprite3D
+			if (visual.get_child_count() != 3 or front.global_position.z <= trunk.global_position.z
+					or back.global_position.z >= trunk.global_position.z
+					or not is_zero_approx(trunk.global_position.z)):
+				return _fail("Expected three tree depths centered on the web anchors")
+			if _world_shift(front) * x >= 0 or _world_shift(back) * x <= 0:
+				return _fail("Near and far branches should move in opposite directions")
+			var mask: Texture2D = front.material_override.get_shader_parameter("freedom")
+			var weights := mask.get_image()
+			for joint: Vector2 in map.JOINTS:
+				var uv := joint / trunk.texture.get_size()
+				if weights.get_pixelv(Vector2i(uv * Vector2(weights.get_size()))).r > 0.0:
+					return _fail("Parallax separated a branch joint")
+			for anchor in map._branch_anchors(branch):
+				var uv := map._canvas_uv(trunk, anchor)
+				var pixel := Vector2i(uv * Vector2(weights.get_size()))
+				if weights.get_pixelv(pixel).r > 0.0:
+					return _fail("Parallax moved the painted wood at " + anchor.name)
+	return true
+
+
+func _world_shift(sprite: Sprite3D) -> float:
+	var shift: Vector2 = sprite.material_override.get_shader_parameter("shift")
+	return shift.x * sprite.global_basis.x.x * sprite.pixel_size * sprite.texture.get_width()
 
 
 func _check_sky_gradient(sky: Sprite3D) -> bool:
