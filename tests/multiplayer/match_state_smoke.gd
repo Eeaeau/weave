@@ -37,7 +37,7 @@ func _run() -> void:
 	if not changed.actors["0:0"].has("build"):
 		_fail("Recovery does not preserve the host-approved silk targets")
 		return
-	changed.actors["0:0"].build = { "source": 0, "targets": [1, 2], "selected": 1 }
+	changed.actors["0:0"].build.merge({ "source": 0, "targets": [1, 2], "selected": 1 }, true)
 	changed.actors["0:0"].health = 50_000
 	changed.actors["0:0"].silk = 4
 	changed.actors["0:0"].inventory.append(3)

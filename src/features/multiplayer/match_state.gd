@@ -52,7 +52,10 @@ func capture(arena: WebMatch3D) -> Dictionary:
 			edge_values.append([edge.x, edge.y])
 		for edge_health in web.edges_health:
 			health_values.append(quantize(edge_health))
-		state.webs[str(index)] = { "edges": edge_values, "health": health_values,
+		var cover := {}
+		for key in web.barricades:
+			cover[key] = web.barricades[key].durability
+		state.webs[str(index)] = { "edges": edge_values, "health": health_values, "cover": cover,
 			"burns": web.burning_nodes.duplicate() }
 		_capture_caught(web, index, state.caught)
 	return state
@@ -69,6 +72,7 @@ func _capture_actor(spider: PlayerSpider3D) -> Dictionary:
 		"aim": quantize(spider.aim_angle), "silk": spider.silk_amount,
 		"selected": spider.selected_weapon_idx, "active": spider.is_active, "inventory": inventory,
 		"build": {"source": spider.silk_builder.silk_source_index,
+			"cover_mode": spider.silk_builder.cover_mode, "face": spider.silk_builder.cover_face,
 			"targets": spider.silk_builder.silk_target_indices.duplicate(),
 			"selected": spider.silk_builder.selected_silk_target_index}}
 
@@ -125,6 +129,17 @@ func apply(arena: WebMatch3D, state: Dictionary) -> bool:
 		for edge_health in values.health:
 			web.edges_health.append(float(edge_health) / PRECISION)
 		web.burning_nodes = values.burns.duplicate()
+		for key in web.barricades.keys():
+			if not values.cover.has(key):
+				web.barricades[key].damage(2)
+		for key in values.cover:
+			if web.barricades.has(key) and web.barricades[key].durability < values.cover[key]:
+				web.barricades[key].damage(2)
+			if not web.barricades.has(key) and not web.weave_cover(key):
+				return false
+			var patch = web.barricades[key]
+			if patch.durability > values.cover[key]:
+				patch.damage(patch.durability - values.cover[key])
 		web.refresh_burn_visuals()
 	for team_index in range(manager.teams.size()):
 		var team := manager.teams[team_index]
@@ -165,6 +180,8 @@ func _apply_actor(spider: PlayerSpider3D, values: Dictionary) -> void:
 	spider.is_active = values.active
 	spider.select_weapon(values.selected)
 	var builder := spider.silk_builder
+	builder.cover_mode = values.build.cover_mode
+	builder.cover_face = values.build.face
 	builder.silk_source_index = values.build.source
 	builder.silk_source_web = builder.owned_web if values.build.source >= 0 else null
 	builder.silk_target_indices.assign(values.build.targets)
@@ -248,7 +265,8 @@ func _valid_actors(manager: MatchManager, state: Dictionary) -> bool:
 
 
 func _valid_build(value: Variant, web: Web3D) -> bool:
-	if not value is Dictionary or web == null:
+	if not value is Dictionary or web == null or not value.get("cover_mode") is bool \
+			or not value.get("face") is String or value.face.length() > 32:
 		return false
 	var limit := web.valid_nodes.size() - 1
 	if not _bounded_int(value.get("source"), -1, limit) \
@@ -291,9 +309,8 @@ func _valid_actor(values: Dictionary) -> bool:
 func _valid_webs(arena: WebMatch3D, values: Dictionary) -> bool:
 	for index in range(arena.catch_webs.size()):
 		var value: Variant = values.get(str(index))
-		if not value is Dictionary or not value.get("burns") is Dictionary:
-			return false
-		if value.burns.size() > arena.catch_webs[index].valid_nodes.size():
+		if (not value is Dictionary or not value.get("burns") is Dictionary
+				or value.burns.size() > arena.catch_webs[index].valid_nodes.size()):
 			return false
 		for key in value.burns:
 			if not key is String or not key.is_valid_int() or str(int(key)) != key \
@@ -318,6 +335,28 @@ func _valid_webs(arena: WebMatch3D, values: Dictionary) -> bool:
 						node_limit,
 					) or not _bounded_int(edge[1], 0, node_limit) \
 					or not _bounded_int(value.health[edge_index], 0, 10_000_000):
+				return false
+		if not _valid_cover(value, arena.catch_webs[index]):
+			return false
+	return true
+
+
+func _valid_cover(value: Dictionary, web: Web3D) -> bool:
+	if not value.get("cover") is Dictionary or value.cover.size() > value.edges.size():
+		return false
+	for key in value.cover:
+		if not key is String or key.length() > 32 or not _bounded_int(value.cover[key], 1, 2):
+			return false
+		var ids: Array[int] = []
+		for part in key.split(":"):
+			ids.append(int(part))
+		if ids.size() != 3 or ids[0] >= ids[1] or ids[1] >= ids[2] \
+				or key != "%d:%d:%d" % [ids[0], ids[1], ids[2]]:
+			return false
+		if ids[0] < 0 or ids[2] >= web.valid_nodes.size() or absf(web.polygon_area(ids)) <= 0.00001:
+			return false
+		for i in 3:
+			if not (value.edges.has([ids[i], ids[i - 1]]) or value.edges.has([ids[i - 1], ids[i]])):
 				return false
 	return true
 

@@ -4,6 +4,7 @@ extends Weapon3D
 
 const VERTEX_INTERACTION_DISTANCE: float = 0.75
 const MAX_WEB_PLANE_DISTANCE: float = 0.5
+const COVER := preload("res://src/features/web/silk_barricade.gd")
 
 var spider: Node
 var owned_web: Web3D
@@ -16,6 +17,9 @@ var target_markers: Array[Sprite3D] = []
 var _preview_root: Node3D
 var _preview_line: Sprite3D
 var _target_marker_template: Sprite3D
+var cover_mode := false
+var cover_face := ""
+var _sheet: MeshInstance3D
 
 
 func _ready() -> void:
@@ -74,7 +78,35 @@ func refresh_silk_build_options() -> void:
 		selected_silk_target_index = previous_index
 
 
+func toggle_cover() -> void:
+	if network_replica:
+		return
+	cover_mode = not cover_mode
+	cover_face = ""
+	hide_preview()
+	if cover_mode:
+		_choose_face(0)
+
+
+func _choose_face(step: int) -> void:
+	if not is_instance_valid(owned_web) or network_replica:
+		return
+	var keys := owned_web.available_faces()
+	if keys.is_empty():
+		cover_face = ""
+		return
+	var index := keys.find(cover_face)
+	if index < 0:
+		var p: Vector3 = spider.global_position
+		p.z = owned_web.global_position.z
+		index = maxi(0, keys.find(owned_web.find_catch_face(p)))
+	cover_face = keys[posmod(index + step, keys.size())]
+
+
 func cycle_silk_target(direction: int) -> void:
+	if cover_mode:
+		_choose_face(direction)
+		return
 	if network_replica or silk_target_indices.is_empty() or direction == 0:
 		return
 	selected_silk_target_index = posmod(
@@ -94,6 +126,15 @@ func cancel_selection() -> void:
 func try_build_selected_silk() -> bool:
 	if network_replica or spider == null:
 		return false
+	if cover_mode:
+		if (not spider.is_active or spider.n_remaining_actions < 1
+				or spider.silk_amount < COVER.COST
+				or not is_instance_valid(owned_web) or not owned_web.weave_cover(cover_face)):
+			return false
+		spider.silk_amount -= COVER.COST
+		spider.n_remaining_actions -= 1
+		cancel_selection()
+		return true
 	refresh_silk_build_options()
 	if silk_source_web == null or silk_target_indices.is_empty():
 		return false
@@ -144,6 +185,11 @@ func _can_build_on_web(web: Web3D, source_index: int, target_index: int) -> bool
 
 
 func update_preview() -> void:
+	if cover_mode:
+		_update_cover_preview()
+		return
+	if _sheet:
+		_sheet.hide()
 	refresh_silk_build_options()
 	if (spider.get("silk_amount") <= 0 or spider.get("n_remaining_actions") <= 0
 			or silk_source_web == null or silk_target_indices.is_empty()):
@@ -177,6 +223,22 @@ func update_preview() -> void:
 	_preview_line.visible = true
 
 
+func _update_cover_preview() -> void:
+	hide_preview()
+	if spider.n_remaining_actions < 1 or not is_instance_valid(owned_web):
+		return
+	if not owned_web.has_catch_face(cover_face) or owned_web.barricades.has(cover_face):
+		_choose_face(0)
+	if not owned_web.has_catch_face(cover_face) or owned_web.barricades.has(cover_face):
+		return
+	if not _sheet:
+		_sheet = COVER.new()
+		add_child(_sheet)
+	if _sheet.face != cover_face:
+		_sheet.configure(owned_web, cover_face, true)
+	_sheet.show()
+
+
 func _find_targets(web: Web3D, source_index: int) -> Array[int]:
 	var targets: Array[int] = []
 	var source := web.valid_nodes[source_index]
@@ -202,6 +264,8 @@ func _ensure_target_markers(target_count: int) -> void:
 
 
 func hide_preview() -> void:
+	if _sheet:
+		_sheet.hide()
 	if _preview_line:
 		_preview_line.visible = false
 	for marker in target_markers:

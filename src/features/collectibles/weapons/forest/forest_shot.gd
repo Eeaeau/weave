@@ -70,6 +70,10 @@ func _hitbox_entered(area: Area3D) -> void:
 	super._hitbox_entered(area)
 
 
+func silk_damage() -> int:
+	return 2 if kind in [Kind.ACORN, Kind.CATERPILLAR, Kind.MOTHER] else 1
+
+
 func explode() -> void:
 	# Area signals run inside the physics flush. Spawn fragments after it ends.
 	_resolve.call_deferred()

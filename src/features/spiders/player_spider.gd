@@ -153,7 +153,10 @@ func simulate(delta: float, command: PlayerCommand) -> void:
 	var number_input := command.selection + 1
 	if (number_input > 0 and not command.is_pressed("action")
 			and number_input <= len(weapons)):
-		select_weapon(number_input - 1)
+		if number_input == 2 and selected_weapon_idx == 1:
+			silk_builder.toggle_cover()
+		else:
+			select_weapon(number_input - 1)
 
 	if selected_weapon is SilkBuildAction3D:
 		if command.cycle > 0:
@@ -281,6 +284,8 @@ func select_weapon(index: int) -> bool:
 	if index < 0 or index >= weapons.size():
 		return false
 	selected_weapon_idx = index
+	if index != 1 and silk_builder:
+		silk_builder.cover_mode = false
 	_sync_equipped_weapon_visuals()
 	return true
 

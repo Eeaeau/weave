@@ -46,19 +46,33 @@ func _process(delta: float) -> void:
 
 
 func move_through_cover(destination: Vector3) -> bool:
+	if network_replica or freeze:
+		return false
 	var nearest := INF
-	var barrier: Area3D
-	for leaf in get_tree().get_nodes_in_group("leaf_cover"):
-		var fraction: float = leaf.crossing(global_position, destination)
+	var barrier: Node
+	var covers := get_tree().get_nodes_in_group("leaf_cover")
+	covers.append_array(get_tree().get_nodes_in_group("silk_cover"))
+	for cover in covers:
+		var fraction: float = cover.crossing(global_position, destination)
 		if fraction < nearest:
-			barrier = leaf
+			barrier = cover
 			nearest = fraction
 	if barrier != null:
+		var travel := destination - global_position
 		global_position = global_position.lerp(destination, nearest)
-		_hitbox_entered(barrier)
+		if barrier.is_in_group("silk_cover"):
+			var push := Vector2(travel.x, travel.y).normalized()
+			barrier.damage(silk_damage(), push)
+			_absorb()
+		else:
+			_hitbox_entered(barrier)
 		return false
 	global_position = destination
 	return true
+
+
+func silk_damage() -> int:
+	return 2 if explosion_damage > 0 else 1
 
 
 func hit(hurtbox: Hurtbox3D) -> void:
@@ -138,14 +152,18 @@ func explode() -> void:
 	get_tree().create_timer(0.5).timeout.connect(queue_free)
 
 
+func _absorb() -> void:
+	absorbed = true
+	freeze = true
+	impacted.emit(global_position)
+	queue_free()
+
+
 func _hitbox_entered(area: Area3D) -> void:
 	if network_replica or freeze:
 		return
 	if area.is_in_group("leaf_cover") and area.absorb():
-		absorbed = true
-		freeze = true
-		impacted.emit(global_position)
-		queue_free()
+		_absorb()
 		return
 	if (area.is_in_group("web_anchor_hitboxes")
 			or area.is_in_group("projectile_blockers")):

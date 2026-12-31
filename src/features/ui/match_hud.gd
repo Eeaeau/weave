@@ -5,6 +5,7 @@ extends CanvasLayer
 var show_hints := true
 var wind_waiting := false
 var _guiding_rocket := false
+var _silk_hint := ""
 
 @onready var rocket_fuel: PanelContainer = $RocketFuel
 @onready var fuel_bar: ProgressBar = $RocketFuel/Content/Bar
@@ -61,7 +62,27 @@ func _update_status() -> void:
 			status.text = "Wind incoming · Enter: Skip wind"
 			return
 		status.text = "WASD move · Arrows aim · Space action"
-		status.text += "\n1–5 select · 2 Silk · reach node · Tab cycle · Space build · X cancel"
+		status.text += "\n1–5 select · 2 Strand · 2 again for barricade"
+		if not _silk_hint.is_empty():
+			status.text = _silk_hint
+
+
+func _update_silk_hint(tool: Weapon3D) -> void:
+	var hint := ""
+	if tool is SilkBuildAction3D:
+		if tool.cover_mode:
+			hint = "Barricade · 2 silk · 2 hits · loses 1 each round"
+			if tool.cover_face.is_empty():
+				hint += "\nNo free triangle · 2 to build strands"
+			elif tool.spider.silk_amount < 2:
+				hint += "\nNeed 2 silk · collect a moth"
+			else:
+				hint += "\nQ/E or Tab choose · Space weave · 2 strand · X cancel"
+		else:
+			hint = "Strand · reach a node · Tab cycle · Space build\n2 barricade · X cancel"
+	if hint != _silk_hint:
+		_silk_hint = hint
+		_update_status()
 
 
 func update_energy(energy: float) -> void:
@@ -91,6 +112,8 @@ func update_silk(amount: int, capacity: int) -> void:
 
 
 func update_weapon(weapons: Array[Weapon3D], selected_weapon_idx: int) -> void:
+	var valid := selected_weapon_idx >= 0 and selected_weapon_idx < weapons.size()
+	_update_silk_hint(weapons[selected_weapon_idx] if valid else null)
 	var containers: Array[PanelContainer] = []
 	for child in weapons_container.get_children():
 		if child is PanelContainer:

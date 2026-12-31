@@ -14,6 +14,8 @@ func fire(direction: float, _power: float) -> void:
 		source = source.get_parent()
 	var origin := global_position
 	var forward := Vector2(cos(direction), sin(direction))
+	for patch in get_tree().get_nodes_in_group("silk_cover"):
+		patch.burn(origin, forward, reach, half_width)
 	for spider in get_tree().get_nodes_in_group("burnable_spiders"):
 		if spider != source and contains_point(origin, forward, spider.global_position, 0.3):
 			spider.ignite()

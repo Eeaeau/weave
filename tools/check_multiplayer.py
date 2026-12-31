@@ -32,7 +32,7 @@ def main() -> int:
     parser.add_argument("--online", action="store_true", help="Use configured keys and the managed relay")
     parser.add_argument("--scenario", choices=("load", "turns", "combat", "silk", "pickups", "fire",
                                                  "fire-leave", "guided-host", "guided-guest", "forest",
-                                                 "forest-crawler",
+                                                 "forest-crawler", "barricade",
                                                  "disconnect-host", "disconnect-guest"), default="turns")
     parser.add_argument("--host-fps", type=int, default=60)
     parser.add_argument("--guest-fps", type=int, default=60)

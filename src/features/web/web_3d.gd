@@ -93,6 +93,7 @@ var valid_nodes: Array[Node3D] = []:
 			rebuild()
 var edges_health: Array[float] = []
 var burning_nodes: Dictionary = {}
+var barricades: Dictionary = {}
 var _burn_visuals: Dictionary = {}
 var _last_node_positions: Array[Vector3] = []
 var _catch_regions: Dictionary = {}
@@ -234,6 +235,8 @@ func rebuild() -> void:
 	_catch_regions.clear()
 
 	if valid_nodes.size() < 2:
+		for patch in barricades.values():
+			patch.damage(2)
 		geometry_changed.emit()
 		return
 
@@ -314,6 +317,9 @@ func rebuild() -> void:
 
 	_create_edge_health_bars()
 
+	for key in barricades.keys():
+		if not has_catch_face(key):
+			barricades[key].damage(2)
 	geometry_changed.emit()
 
 
@@ -332,6 +338,31 @@ func find_catch_face(world_point: Vector3) -> String:
 
 func has_catch_face(face_key: String) -> bool:
 	return _catch_regions.has(face_key)
+
+
+func face_outline(key: String) -> PackedVector2Array:
+	return _catch_regions.get(key, PackedVector2Array())
+
+
+func available_faces() -> Array:
+	var keys := _catch_regions.keys().filter(func(key): return not barricades.has(key))
+	keys.sort()
+	return keys
+
+
+func weave_cover(key: String) -> bool:
+	if not has_catch_face(key) or barricades.has(key):
+		return false
+	var patch := preload("res://src/features/web/silk_barricade.gd").new()
+	add_child(patch)
+	patch.configure(self, key)
+	barricades[key] = patch
+	return true
+
+
+func weather_cover() -> void:
+	for patch in barricades.values():
+		patch.damage()
 
 
 ## Returns the visible polygon line segments in world space.

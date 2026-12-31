@@ -243,6 +243,7 @@ def main() -> int:
         ("web_edge_authoring_smoke", "WEB EDGE AUTHORING PASS:"),
         ("web_support_performance_smoke", "WEB SUPPORT PERFORMANCE PASS:"),
         ("silk_build_smoke", "SILK BUILD PASS:"),
+        ("barricade_smoke", "BARRICADE PASS:"),
     ):
         run(
             base + ["--script", f"res://tests/{script}.gd", "--log-file", str(check_dir / f"{script.replace('/', '_')}.log")],
@@ -281,7 +282,7 @@ def main() -> int:
         marker="MULTIPLAYER PASS:",
         timeout=65,
     )
-    for scenario in ("guided-host", "guided-guest", "forest", "forest-crawler"):
+    for scenario in ("guided-host", "guided-guest", "forest", "forest-crawler", "barricade"):
         run(
             [sys.executable, "tools/check_multiplayer.py", "--godot", str(godot),
              "--scenario", scenario, "--host-fps", "24", "--guest-fps", "144", "--latency-ms", "60"],

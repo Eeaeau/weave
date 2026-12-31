@@ -116,7 +116,11 @@ func _check_loaded_match() -> void:
 					spider.name, spider.is_active, spider.health,
 					arena.get_node("MatchManager")._round_number])
 				return
-	if _scenario == "forest-crawler":
+	if _scenario == "barricade":
+		_testing_turns = true
+		driver.scripted_input = true
+		_play_barricade.call_deferred(arena, driver)
+	elif _scenario == "forest-crawler":
 		_testing_turns = true
 		driver.scripted_input = true
 		_play_crawler.call_deferred(arena, driver)
@@ -148,15 +152,50 @@ func _check_loaded_match() -> void:
 		_pass()
 
 
-func _play_silk(arena: WebMatch3D, driver: Node) -> void:
-	driver.scripted_input = true
-	var spider: PlayerSpider3D = arena.get_node("TeamA").spiders[0]
-	var web := arena.get_node("TeamA").home_web as Web3D
+func _skip_opening_wind(arena: WebMatch3D, driver: Node) -> bool:
 	if _role == "guest":
 		var skip := COMMAND.new()
 		skip.held = 128
 		driver.submit_command(skip)
-	if not await _wait_until(_wind_finished.bind(arena)):
+	return await _wait_until(_wind_finished.bind(arena))
+
+
+func _play_barricade(arena: WebMatch3D, driver: Node) -> void:
+	var spider: PlayerSpider3D = arena.get_node("TeamA").spiders[0]
+	var web := arena.catch_webs[0]
+	if not await _skip_opening_wind(arena, driver):
+		return
+	if _role == "host":
+		var select := COMMAND.new()
+		select.selection = 1
+		driver.submit_command(select)
+		driver.submit_command(select)
+	if not await _wait_until(func() -> bool: return spider.silk_builder.cover_mode):
+		return
+	var key := spider.silk_builder.cover_face
+	if _role == "host":
+		await get_tree().create_timer(0.3).timeout
+		await _press_and_release(driver)
+	if not await _wait_until(func() -> bool: return web.barricades.has(key)):
+		return
+	if spider.silk_amount != 1 or spider.n_remaining_actions != 0:
+		_fail("Barricade did not spend two silk and one action")
+		return
+	if _role == "host":
+		await get_tree().create_timer(0.3).timeout
+		web.barricades[key].damage()
+	if not await _wait_until(func() -> bool: return web.barricades[key].durability == 1):
+		return
+	if _role == "host" and not await _wait_until(_outcomes_acknowledged.bind(driver)):
+		return
+	_pass()
+
+
+func _play_silk(arena: WebMatch3D, driver: Node) -> void:
+	driver.scripted_input = true
+	var spider: PlayerSpider3D = arena.get_node("TeamA").spiders[0]
+	var web := arena.get_node("TeamA").home_web as Web3D
+	if not await _skip_opening_wind(arena, driver):
 		return
 	if _role == "host":
 		var selection := COMMAND.new()
@@ -670,11 +709,7 @@ func _play_fire(arena: WebMatch3D, driver: Node) -> void:
 	var manager: MatchManager = arena.get_node("MatchManager")
 	var ally := manager.teams[0].spiders[1]
 	var target := manager.teams[1].spiders[0]
-	if _role == "guest":
-		var skip := COMMAND.new()
-		skip.held = 128
-		driver.submit_command(skip)
-	if not await _wait_until(_wind_finished.bind(arena)):
+	if not await _skip_opening_wind(arena, driver):
 		return
 	if _role == "host":
 		var selection := COMMAND.new()
@@ -755,11 +790,7 @@ func _verify_fire_result(arena: WebMatch3D, driver: Node, ally: PlayerSpider3D) 
 
 func _play_crawler(arena: WebMatch3D, driver: Node) -> void:
 	var manager: MatchManager = arena.get_node("MatchManager")
-	if _role == "guest":
-		var skip := COMMAND.new()
-		skip.held = 128
-		driver.submit_command(skip)
-	if not await _wait_until(_wind_finished.bind(arena)):
+	if not await _skip_opening_wind(arena, driver):
 		return
 	if _role == "host":
 		for spider in manager.teams[0].spiders:
@@ -801,11 +832,7 @@ func _play_forest(arena: WebMatch3D, driver: Node) -> void:
 		if team.spiders[i].weapons[2].get_meta("forest", -1) != i:
 			_fail("Mixed forest loadout did not survive initial sync")
 			return
-	if _role == "guest":
-		var skip := COMMAND.new()
-		skip.held = 128
-		driver.submit_command(skip)
-	if not await _wait_until(_wind_finished.bind(arena)):
+	if not await _skip_opening_wind(arena, driver):
 		return
 	if _role == "host":
 		var select := COMMAND.new()
@@ -842,11 +869,7 @@ func _play_guided(arena: WebMatch3D, driver: Node) -> void:
 	var pilot_role := _scenario.trim_prefix("guided-")
 	var team_index := 0 if pilot_role == "host" else 1
 	var manager: MatchManager = arena.get_node("MatchManager")
-	if _role == "guest":
-		var skip := COMMAND.new()
-		skip.held = 128
-		driver.submit_command(skip)
-	if not await _wait_until(_wind_finished.bind(arena)):
+	if not await _skip_opening_wind(arena, driver):
 		return
 	if pilot_role == "guest" and _role == "host":
 		for index in range(manager.teams[0].spiders.size()):
