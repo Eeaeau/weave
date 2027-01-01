@@ -20,7 +20,7 @@ var _manager: MatchManager
 var _pause: CanvasLayer
 var _keys := {}
 var touch_enabled := false
-var _touch := preload("res://src/features/ui/touch_controls.gd").new()
+var _touch: Control
 
 @onready var rocket_fuel: PanelContainer = $RocketFuel
 @onready var fuel_bar: ProgressBar = $RocketFuel/Content/Bar
@@ -54,6 +54,7 @@ func _ready() -> void:
 	$Build/Cancel.pressed.connect(_choose.bind(0))
 	if _pause:
 		_pause.visibility_changed.connect(_refresh_keys)
+		_touch = preload("res://src/features/ui/touch_controls.gd").new()
 		add_child(_touch)
 		var settings := _pause.get_node("SettingsMenu") as SettingsMenu
 		settings.ready.connect(func() -> void:
@@ -196,7 +197,8 @@ func close_inventory() -> void:
 
 func set_actor(actor: PlayerSpider3D, index: int) -> void:
 	if actor != _actor:
-		_touch.release_all()
+		if _touch:
+			_touch.release_all()
 		close_inventory()
 		_actor = actor
 		_selected = -1
