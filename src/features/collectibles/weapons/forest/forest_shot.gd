@@ -15,7 +15,6 @@ enum Kind {
 
 var age := 0.0
 var heading := Vector2.RIGHT
-var _released := false
 var _trail: Array[Vector3] = []
 
 @onready var art: Sprite3D = $Sprite3D
@@ -202,11 +201,12 @@ func _plan_crawl() -> void:
 		target = next
 
 
+func can_trigger() -> bool:
+	return not freeze and kind not in [Kind.SEED, Kind.CONE]
+
+
 func _crawl(delta: float) -> void:
-	var local: bool = not get_node("/root/OnlineSession").is_match_active()
-	if local and not Input.is_action_pressed("action"):
-		_released = true
-	if age >= 5.0 or (_released and Input.is_action_just_pressed("action")):
+	if age >= 5.0:
 		hit(null)
 		return
 	if not _trail.is_empty():

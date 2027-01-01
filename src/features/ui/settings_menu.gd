@@ -22,6 +22,7 @@ var _dirty := false
 var _active_section := ""
 var _last_section := "General"
 
+@onready var touch_controls: CheckButton = $GeneralPage/Center/Menu/TouchControls
 @onready var web_motion: CheckButton = $GeneralPage/Center/Menu/WebMotion
 @onready var simple_legs: CheckButton = $GeneralPage/Center/Menu/SimpleLegs
 @onready var hints_check: CheckButton = $GeneralPage/Center/Menu/HintsCheck
@@ -41,6 +42,9 @@ func _ready() -> void:
 	hints_check.set_pressed_no_signal(_config.get_value("general", "show_hints", true))
 	web_motion.set_pressed_no_signal(_config.get_value("general", "web_motion", true))
 	simple_legs.set_pressed_no_signal(_config.get_value("general", "simple_legs", false))
+	var mobile := OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
+	touch_controls.set_pressed_no_signal(_config.get_value("general", "touch", mobile))
+	touch_controls.toggled.connect(func(_enabled: bool) -> void: _dirty = true)
 	web_motion.toggled.connect(_on_motion_toggled)
 	simple_legs.toggled.connect(_on_motion_toggled)
 	_load_volume("Master", master_slider)
@@ -253,6 +257,7 @@ func _on_fps_limit_selected(index: int) -> void:
 
 
 func _save() -> void:
+	_config.set_value("general", "touch", touch_controls.button_pressed)
 	_config.set_value("general", "web_motion", web_motion.button_pressed)
 	_config.set_value("general", "simple_legs", simple_legs.button_pressed)
 	_config.set_value("general", "show_hints", hints_check.button_pressed)

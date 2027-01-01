@@ -39,8 +39,6 @@ func capture(arena: WebMatch3D) -> Dictionary:
 		"team": manager.active_team_idx, "wind": manager.waiting_for_wind,
 		"round": manager._round_number, "finished": manager.finished,
 		"winner": manager.winner_team}}
-	if arena.has_node("Forest"):
-		state.turn.leaves = arena.get_node("Forest").durability()
 	for team_index in range(manager.teams.size()):
 		var team := manager.teams[team_index]
 		state.teams[str(team_index)] = team.active_spider_idx
@@ -120,8 +118,6 @@ func create_item(type_id: int) -> Collectible3D:
 func apply(arena: WebMatch3D, state: Dictionary) -> bool:
 	if not _valid_state(arena, state):
 		return false
-	if arena.has_node("Forest"):
-		arena.get_node("Forest").apply_durability(state.turn.leaves)
 	var manager := arena.get_node("MatchManager") as MatchManager
 	for index in range(arena.catch_webs.size()):
 		var web := arena.catch_webs[index]
@@ -173,6 +169,7 @@ func _apply_actor(spider: PlayerSpider3D, values: Dictionary) -> void:
 		for index in range(2, values.inventory.size()):
 			var weapon := create_item(values.inventory[index]) as Weapon3D
 			spider.add_child(weapon)
+			weapon.after_picked_up()
 			spider.weapons.append(weapon)
 			spider._attach_weapon(weapon)
 	spider.global_position = unpack_vector(values.position)
@@ -245,13 +242,6 @@ func _valid_state(arena: WebMatch3D, state: Dictionary) -> bool:
 	for section in ["actors", "teams", "webs", "caught", "turn"]:
 		if not state.get(section) is Dictionary:
 			return false
-	if arena.has_node("Forest"):
-		var leaves: Variant = state.turn.get("leaves")
-		if not leaves is Array or leaves.size() != 2:
-			return false
-		for value in leaves:
-			if not _bounded_int(value, 0, 3):
-				return false
 	var manager := arena.get_node("MatchManager") as MatchManager
 	if state.teams.size() != manager.teams.size() or state.webs.size() != arena.catch_webs.size() \
 			or state.caught.size() > 256:
@@ -376,7 +366,8 @@ func _valid_cover(value: Dictionary, web: Web3D) -> bool:
 
 
 func _valid_pickup(id: Variant) -> bool:
-	return _bounded_int(id, 2, FOREST_START - 1) or _bounded_int(id, DEBRIS_START, DEBRIS_START + 1)
+	return _bounded_int(id, 2, FOREST_START + FOREST.SCENES.size() - 1) \
+		or _bounded_int(id, DEBRIS_START, DEBRIS_START + 1)
 
 
 func _valid_caught(arena: WebMatch3D, values: Dictionary) -> bool:

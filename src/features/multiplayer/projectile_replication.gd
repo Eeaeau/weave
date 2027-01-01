@@ -83,9 +83,9 @@ func has_guided_rocket() -> bool:
 	return false
 
 
-func crawler() -> Projectile3D:
+func triggerable_shot() -> Projectile3D:
 	for shot in _nodes.values():
-		if shot is SHOT and shot.kind == SHOT.Kind.CATERPILLAR and not shot.freeze:
+		if shot.can_trigger():
 			return shot
 	return null
 

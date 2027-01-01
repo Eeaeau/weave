@@ -9,7 +9,6 @@ const OPTIONS := preload("res://src/game/match_options.gd")
 
 var map_id := "canopy"
 var _current_track_index := -1
-var _forest_trial := 0
 
 ## Composes the 3D arena, actors, web, collectible markers, and reusable UI.
 
@@ -30,7 +29,6 @@ func _enter_tree() -> void:
 		return
 	map_id = options.map
 	$BranchCanopy/WindEvent.group_size = options.drops
-	_forest_trial = options.get("forest", 0)
 	if map_id == "switchback":
 		preload("res://src/features/world/maps/switchback/layout.gd").apply(self)
 
@@ -47,11 +45,6 @@ func _ready() -> void:
 	wind_event.item_contact.connect(_on_item_contact)
 	audio_stream_player.finished.connect(_on_audio_finished)
 	_play_random_track()
-	if _forest_trial > 0:
-		var trial := preload("res://src/game/forest_trial.gd").new()
-		trial.name = "Forest"
-		add_child(trial)
-		trial.setup($MatchManager, _forest_trial)
 	if get_node("/root/OnlineSession").is_match_active():
 		_attach_multiplayer.call_deferred()
 

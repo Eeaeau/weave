@@ -48,15 +48,15 @@ func _process(_delta: float) -> void:
 
 func _configure_match() -> void:
 	if _role != "host" or _scenario not in ["combat", "silk", "pickups", "barricade", "fire",
-			"fire-leave", "guided-host", "guided-guest", "forest"]:
+			"fire-leave", "guided-host", "guided-guest", "forest", "forest-crawler"]:
 		return
 	var arena := get_tree().current_scene as WebMatch3D
 	if arena == null:
 		return
 	var shooter: PlayerSpider3D = arena.get_node("TeamA").spiders[0]
-	if _scenario == "forest" or _scenario.begins_with("guided-"):
-		if _scenario == "forest":
-			shooter.global_position.x += 1.1
+	if _scenario.begins_with("forest") or _scenario.begins_with("guided-"):
+		if _scenario.begins_with("forest"):
+			_configure_forest(arena, shooter)
 		else:
 			_configure_guided(arena)
 		return
@@ -511,12 +511,8 @@ func _observe_lobby() -> void:
 		_announced = true
 		if _scenario in ["barricade", "silk"]:
 			OnlineSession.set_match_settings(3, "switchback")
-		if _scenario == "turns":
-			OnlineSession.set_match_settings(5)
-		if _scenario == "forest":
-			OnlineSession.set_match_settings(1, "canopy", 1)
-		if _scenario == "forest-crawler":
-			OnlineSession.set_match_settings(1, "canopy", 8)
+		if _scenario == "turns" or _scenario.begins_with("forest"):
+			OnlineSession.set_match_settings(5 if _scenario == "turns" else 1)
 		print("ONLINE_LOBBY_READY: ", OnlineSession.code)
 	if (OnlineSession.players.size() == 2
 			and OnlineSession.host_id >= 0
@@ -809,18 +805,19 @@ func _play_crawler(arena: WebMatch3D, driver: Node) -> void:
 	if not await _wait_until(func() -> bool: return manager.active_team_idx == 1):
 		return
 	if _role == "guest":
+		await _wait_until(func() -> bool: return manager.teams[1].spiders[0].weapons.size() == 3)
 		manager.refresh_hud()
 		arena.hud.toggle_inventory()
 		arena.hud.get_node("Bag/Grid").get_child(0).pressed.emit()
 		await get_tree().create_timer(0.15).timeout
 		await _press_and_release(driver)
-	if not await _wait_until(func() -> bool: return driver._projectiles.crawler() != null):
+	if not await _wait_until(func() -> bool: return driver._projectiles.triggerable_shot() != null):
 		return
 	var start := Time.get_ticks_msec()
 	await get_tree().create_timer(0.25).timeout
 	var trigger := COMMAND.new()
 	trigger.held = 64
-	if (driver._projectiles.crawler() == null
+	if (driver._projectiles.triggerable_shot() == null
 			or driver.submit_command(trigger) != (_role == "guest")):
 		_fail("Crawler control must belong to the guest shooter")
 		return
@@ -832,17 +829,23 @@ func _play_crawler(arena: WebMatch3D, driver: Node) -> void:
 	_pass()
 
 
+func _configure_forest(arena: WebMatch3D, shooter: PlayerSpider3D) -> void:
+	var crawler := _scenario == "forest-crawler"
+	var target: PlayerSpider3D = arena.get_node("TeamB").spiders[0] if crawler else shooter
+	target.global_position = _catch_center(arena.catch_webs[0], int(crawler))
+	arena.wind_event.group_planned.connect(func(_round: int, drops: Array) -> void:
+		var p := target.global_position
+		drops[0].entry = 15 if crawler else 9
+		drops[0].path = PackedVector3Array([p + Vector3.BACK * 8, p, p + Vector3.FORWARD]))
+
+
 func _play_forest(arena: WebMatch3D, driver: Node) -> void:
-	var forest := arena.get_node_or_null("Forest")
-	var team: Team = arena.get_node("TeamA")
-	if forest == null or forest.durability() != [3, 3]:
-		_fail("Forest settings or cover missing")
-		return
-	for i in team.spiders.size():
-		if team.spiders[i].weapons[2].get_meta("forest", -1) != i:
-			_fail("Mixed forest loadout did not survive initial sync")
-			return
+	var spider: PlayerSpider3D = arena.get_node("TeamA").spiders[0]
 	if not await _skip_opening_wind(arena, driver):
+		return
+	var equipped := func(): return spider.weapons.size() == 3
+	if not await _wait_until(equipped) or spider.weapons[2].get_meta("forest", -1) != 0:
+		_fail("Wrong wind weapon")
 		return
 	if _role == "host":
 		arena.get_node("MatchManager").refresh_hud()
@@ -850,13 +853,9 @@ func _play_forest(arena: WebMatch3D, driver: Node) -> void:
 		arena.hud.get_node("Bag/Grid").get_child(0).pressed.emit()
 		await get_tree().create_timer(0.15).timeout
 		await _press_and_release(driver)
-	var resolved := func() -> bool: return forest.durability() == [2, 3] and _no_projectile()
-	if not await _wait_until(resolved):
+	if not await _wait_until(func(): return spider.weapons.size() == 2 and _no_projectile()):
 		return
 	if _role == "host" and not await _wait_until(_outcomes_acknowledged.bind(driver)):
-		return
-	if _role == "guest" and OnlineSession.transport.received_messages.get("projectile", 0) < 3:
-		_fail("Missing launch, leaf hit or removal")
 		return
 	_pass()
 

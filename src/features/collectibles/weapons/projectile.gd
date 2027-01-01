@@ -47,6 +47,19 @@ func _process(delta: float) -> void:
 		hit(null)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("action") or not can_trigger() or network_replica:
+		return
+	if get_node("/root/OnlineSession").is_match_active():
+		return
+	get_viewport().set_input_as_handled()
+	hit(null)
+
+
+func can_trigger() -> bool:
+	return not freeze and explosion_hitbox != null
+
+
 func move_through_cover(destination: Vector3) -> bool:
 	if network_replica or freeze:
 		return false

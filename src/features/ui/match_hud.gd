@@ -19,6 +19,8 @@ var _tiles: Array[Button] = []
 var _manager: MatchManager
 var _pause: CanvasLayer
 var _keys := {}
+var touch_enabled := false
+var _touch := preload("res://src/features/ui/touch_controls.gd").new()
 
 @onready var rocket_fuel: PanelContainer = $RocketFuel
 @onready var fuel_bar: ProgressBar = $RocketFuel/Content/Bar
@@ -52,6 +54,11 @@ func _ready() -> void:
 	$Build/Cancel.pressed.connect(_choose.bind(0))
 	if _pause:
 		_pause.visibility_changed.connect(_refresh_keys)
+		add_child(_touch)
+		var settings := _pause.get_node("SettingsMenu") as SettingsMenu
+		settings.ready.connect(func() -> void:
+			settings.touch_controls.toggled.connect(_set_touch)
+			_set_touch(settings.touch_controls.button_pressed))
 	_refresh_keys()
 	_dock.hide()
 	_update_status()
@@ -110,6 +117,12 @@ func _can_act() -> bool:
 	if (not is_instance_valid(_actor) or not _actor.is_active or _actor.is_dead()
 			or _actor.n_remaining_actions < 1 or wind_waiting or not _manager
 			or _manager.finished or (_pause and _pause.visible) or _manager.has_pending_attacks()):
+		return false
+	return owns_turn()
+
+
+func owns_turn() -> bool:
+	if not is_instance_valid(_actor):
 		return false
 	if not _actor.network_controlled:
 		return true
@@ -183,6 +196,7 @@ func close_inventory() -> void:
 
 func set_actor(actor: PlayerSpider3D, index: int) -> void:
 	if actor != _actor:
+		_touch.release_all()
 		close_inventory()
 		_actor = actor
 		_selected = -1
@@ -201,6 +215,12 @@ func set_wind_waiting(waiting: bool) -> void:
 	_update_status()
 
 
+func _set_touch(enabled: bool) -> void:
+	touch_enabled = enabled
+	_touch.set_enabled(enabled)
+	_refresh_keys()
+
+
 func _refresh_keys() -> void:
 	for action in ["inventory", "pass_spider", "select_2", "action", "skip_wind",
 			"cycle_silk_target_previous", "cycle_silk_target_next",
@@ -212,6 +232,16 @@ func _refresh_keys() -> void:
 				var code: Key = event.physical_keycode if event.physical_keycode else event.keycode
 				_keys[action] = OS.get_keycode_string(code)
 				break
+	$Bag/Keys.visible = not touch_enabled
+	if touch_enabled:
+		$Dock/Pass.text = "Pass"
+		$Dock/Strand.text = "Strand"
+		$Dock/Cover.text = "Reinforce"
+		$Dock/Bag.text = "Inventory"
+		$Build/Cancel.text = "Cancel"
+		$Build/Previous.text = "Prev"
+		$Build/Next.text = "Next"
+		return
 	$Dock/Pass.text = "[%s] Pass" % _keys.pass_spider
 	$Dock/Strand.text = "[%s] Strand" % _keys.select_2
 	$Dock/Cover.text = "Reinforce"
@@ -228,20 +258,25 @@ func _update_status() -> void:
 	if wind_waiting:
 		hint = "[%s] Skip wind" % _keys.skip_wind
 	elif rocket_fuel.visible:
-		hint = "%s / %s   Steer" % [_keys.aim_left, _keys.aim_right]
+		hint = "%s / %s   Steer    [%s] Detonate" % [_keys.aim_left, _keys.aim_right, _keys.action]
 	elif _manager and _manager.has_pending_attacks():
 		var shot := get_tree().get_first_node_in_group("camera_focus_projectiles")
-		if shot and shot.scene_file_path.ends_with("/caterpillar.tscn"):
-			hint = "[%s] Detonate" % _keys.action
+		if shot is Projectile3D and shot.can_trigger():
+			hint = "[%s] Trigger impact" % _keys.action
 	elif is_instance_valid(_actor) and _actor.network_controlled and not _can_act():
 		hint = "Other player’s turn"
 	elif _selected == 1:
 		hint = _build_hint(_actor.silk_builder)
 	elif _selected >= 2 and _selected < _items.size() and is_instance_valid(_items[_selected]):
 		hint = _item_name(_items[_selected])
-		if show_hints:
+		if show_hints and touch_enabled:
+			hint += "   Hold to charge, release to fire"
+		elif show_hints:
 			hint += "   ·   %s/%s aim   ·   Hold %s" % [
 				_keys.aim_left, _keys.aim_right, _keys.action]
+	if touch_enabled:
+		if wind_waiting or rocket_fuel.visible or (_manager and _manager.has_pending_attacks()):
+			hint = ""
 	status.text = hint
 	$Tips.visible = not hint.is_empty() and not inventory_open() \
 		and (not _manager or not _manager.finished)
@@ -262,9 +297,10 @@ func _build_hint(tool: SilkBuildAction3D) -> String:
 	var action := "Weave" if tool.cover_mode else "Build"
 	if tool.is_bridge_selected():
 		action = "Bridge"
-	$Build/Toggle.text = "[%s] %s" % [_keys.select_2, "Strand" if tool.cover_mode else "Cover"]
+	var mode := "Strand" if tool.cover_mode else "Cover"
+	$Build/Toggle.text = mode if touch_enabled else "[%s] %s" % [_keys.select_2, mode]
 	$Build/Confirm.disabled = missing or not enough or not target
-	$Build/Confirm.text = "[%s] %s" % [_keys.action, action]
+	$Build/Confirm.text = action if touch_enabled else "[%s] %s" % [_keys.action, action]
 	var can_cycle := tool.nearby_edges().size() > 1 if tool.cover_mode else target
 	$Build/Previous.disabled = not can_cycle
 	$Build/Next.disabled = not can_cycle
@@ -325,6 +361,8 @@ func _describe(index: int) -> void:
 	var hint := "Hold the action key to charge. Release to fire."
 	if item.has_meta("forest"):
 		hint = FOREST.HINTS[item.get_meta("forest")]
+		if touch_enabled:
+			hint = hint.replace("Space again", "Burst").replace("aim keys", "aim buttons")
 	elif item.collectible:
 		hint = item.collectible.description
 	$Bag/Info.text = _item_name(item) + "   ·   " + hint
@@ -344,6 +382,8 @@ func _fill_inventory() -> void:
 	$Bag/Info.position.y = height - 72
 	$Bag/Title.text = "Inventory   %d/%d" % [count, PlayerSpider3D.INVENTORY_LIMIT - 2]
 	$Bag/Info.text = "Arrow keys to browse   ·   Enter to equip   ·   Esc to close"
+	if touch_enabled:
+		$Bag/Info.text = "Tap a weapon to equip it."
 	if count == 0:
 		$Bag/Info.text = "No weapons yet. Move over an item caught in the web to collect it."
 	for index in range(2, _items.size()):
@@ -382,7 +422,7 @@ func _add_tile(index: int) -> void:
 	label.add_theme_font_size_override("font_size", 14)
 	label.text = _item_name(item)
 	tile.add_child(label)
-	if index < 5:
+	if index < 5 and not touch_enabled:
 		var key := Label.new()
 		key.text = _keys["select_%d" % (index + 1)]
 		key.position = Vector2(10, 5)

@@ -40,6 +40,18 @@ func _run() -> void:
 	var standard_shape := standard_hitbox.shape as SphereShape3D
 	assert(is_equal_approx(guided_shape.radius, standard_shape.radius * 0.75),
 		"Guided accuracy must trade off blast radius")
+	stage.add_child(standard)
+	standard.global_position = point
+	standard.launch(0, 1)
+	var trigger := InputEventAction.new()
+	trigger.action = "action"
+	root.push_input(trigger)
+	assert(not standard.freeze)
+	trigger.pressed = true
+	root.push_input(trigger)
+	assert(standard.freeze and not standard.can_trigger())
+	trigger.pressed = false
+	root.push_input(trigger)
 	standard.free()
 	stage.add_child(rocket)
 	rocket.set_process(false)

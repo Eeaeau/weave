@@ -1,10 +1,10 @@
-extends Node3D
+extends RefCounted
 
 const WEAPONS := ["Exploding Chestnut", "Acorn Bomb", "Bomb Bumblebee", "Pinecone Barrage",
 	"Puffball", "Mother", "Explosive Caterpillar"]
 const HINTS := [
-	"Splits at the top of its arc. Aim above a leaf.",
-	"Bounces off wood before its fuse runs out.",
+	"Splits into five seeds at the top of its arc.",
+	"Tap Space again to detonate before the fuse runs out.",
 	"Steer with the aim keys for up to five seconds.",
 	"Throw a marker. Five cones fall around its impact.",
 	"Leaves a short-lived cloud of damaging spores.",
@@ -20,51 +20,30 @@ const SCENES := [
 	preload("res://src/features/collectibles/weapons/forest/mother.tscn"),
 	preload("res://src/features/collectibles/weapons/forest/caterpillar.tscn"),
 ]
-const LEAF := preload("res://src/features/collectibles/weapons/forest/leaf.gd")
 const THROW := preload("res://src/features/collectibles/weapons/weapon_throw_pebble.tscn")
 
-var leaves: Array[Area3D] = []
+
+static func wind_entries() -> Array[WindSpawnEntry]:
+	var entries: Array[WindSpawnEntry] = []
+	for kind in SCENES.size():
+		entries.append(_wind_entry(kind))
+	return entries
 
 
-func setup(manager: MatchManager, mode: int) -> void:
-	var side := 1.0
-	for team in manager.teams:
-		_add_leaf(manager, team.global_position + Vector3(side * 3.5, 0.4, 0.45))
-		side *= -1.0
-	_restock(manager, mode)
-	manager.new_round_started.connect(_restock.bind(manager, mode))
+static func _wind_entry(kind: int) -> WindSpawnEntry:
+	var entry := WindSpawnEntry.new()
+	entry.scene = THROW
+	entry.factory = make_weapon.bind(kind)
+	entry.data = weapon_data(kind)
+	entry.base_weight = 3.0
+	return entry
 
 
-func _add_leaf(manager: MatchManager, point: Vector3) -> void:
-	var leaf := LEAF.new()
-	add_child(leaf)
-	leaves.append(leaf)
-	leaf.global_position = point
-	manager.new_round_started.connect(leaf.weather)
-
-
-func _restock(manager: MatchManager, mode: int) -> void:
-	for team in manager.teams:
-		for i in team.spiders.size():
-			var spider := team.spiders[i]
-			if spider.is_dead() or spider.weapons.size() >= PlayerSpider3D.INVENTORY_LIMIT:
-				continue
-			if spider.weapons.any(func(w: Weapon3D) -> bool: return w.has_meta("forest")):
-				continue
-			var kind := mode - 2
-			if mode == 1:
-				kind = i + maxi(0, manager._round_number - 1) * team.spiders.size()
-			give_weapon(spider, kind % SCENES.size())
-
-
-func give_weapon(spider: PlayerSpider3D, kind: int) -> void:
-	var weapon := make_weapon(kind)
-	spider.add_child(weapon)
-	spider.pick_up(weapon)
-	spider.weapons.erase(weapon)
-	spider.weapons.insert(2, weapon)
-	if spider.selected_weapon_idx >= 2:
-		spider.select_weapon(spider.selected_weapon_idx + 1)
+static func weapon_data(kind: int) -> CollectibleData:
+	var data := CollectibleData.new()
+	data.display_name = WEAPONS[kind]
+	data.description = HINTS[kind]
+	return data
 
 
 static func make_weapon(kind: int) -> ProjectileWeapon3D:
@@ -78,20 +57,5 @@ static func make_weapon(kind: int) -> ProjectileWeapon3D:
 	var sprite := weapon.get_node("Sprite3D") as Sprite3D
 	sprite.texture = weapon.icon
 	sprite.scale = Vector3.ONE * 0.52
-	weapon.visible = false
-	weapon.after_picked_up()
+	weapon.collectible = weapon_data(kind)
 	return weapon
-
-
-func durability() -> Array:
-	var result := []
-	for leaf in leaves:
-		result.append(leaf.durability if is_instance_valid(leaf) else 0)
-	return result
-
-
-func apply_durability(values: Array) -> void:
-	for index in leaves.size():
-		var leaf := leaves[index]
-		if is_instance_valid(leaf) and leaf.durability != values[index]:
-			leaf.set_durability(values[index])

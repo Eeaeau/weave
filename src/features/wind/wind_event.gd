@@ -41,6 +41,10 @@ var _planned_items: Array[Dictionary] = []
 var _excluded_items: Array = []
 
 
+func _init() -> void:
+	spawn_entries.append_array(preload("res://src/game/forest_trial.gd").wind_entries())
+
+
 func _ready() -> void:
 	add_to_group("wind_events")
 	$DebugContacts.visible = show_debug_contact_markers
@@ -198,8 +202,7 @@ func _spawn_next() -> WindFlight3D:
 	if _excluded_items.has(description.id):
 		return null
 	var entry := spawn_entries[description.entry]
-	var item := entry.scene.instantiate() as Collectible3D
-	item.collectible = entry.data
+	var item := entry.create_item()
 	item.set_meta("network_id", description.id)
 	var side: int = description.side
 	var flight := WindFlight3D.new()

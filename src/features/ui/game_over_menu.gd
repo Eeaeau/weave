@@ -36,8 +36,7 @@ func _on_retry_pressed() -> void:
 		session.return_to_lobby()
 	else:
 		var arena := get_parent() as WebMatch3D
-		var options := { "map": arena.map_id, "drops": arena.wind_event.group_size,
-			"forest": arena._forest_trial }
+		var options := { "map": arena.map_id, "drops": arena.wind_event.group_size }
 		preload("res://src/game/match_options.gd").queue_local(get_tree(), options)
 		get_tree().reload_current_scene()
 

@@ -20,9 +20,8 @@ func _ready() -> void:
 	%LeaveButton.pressed.connect(close_menu)
 	options.map_changed.connect(func(id: String) -> void:
 		var settings := OnlineSession.match_settings
-		OnlineSession.set_match_settings(settings.drops, id, settings.forest))
+		OnlineSession.set_match_settings(settings.drops, id))
 	options.drop_count_changed.connect(_change_drop_count)
-	options.forest_changed.connect(_change_forest)
 	code_field.text_submitted.connect(func(_text: String) -> void: _join())
 	OnlineSession.changed.connect(_refresh)
 	_refresh()
@@ -74,12 +73,7 @@ func _toggle_ready() -> void:
 
 func _change_drop_count(value: int) -> void:
 	var settings := OnlineSession.match_settings
-	OnlineSession.set_match_settings(value, settings.map, settings.forest)
-
-
-func _change_forest(mode: int) -> void:
-	var settings := OnlineSession.match_settings
-	OnlineSession.set_match_settings(settings.drops, settings.map, mode)
+	OnlineSession.set_match_settings(value, settings.map)
 
 
 func _update_countdown() -> void:
@@ -118,8 +112,6 @@ func _refresh() -> void:
 	var note := "Changing settings resets readiness."
 	if not is_host:
 		note = "Host controls match settings."
-	if OnlineSession.match_settings.forest > 0:
-		note += "\nPress 3 to equip. Leaves lose one pip per hit or round."
 	options.set_values(OnlineSession.match_settings, is_host, note)
 
 
