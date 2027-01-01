@@ -127,7 +127,28 @@ func _check_online_menu(menu: MainMenu) -> bool:
 
 func _check_join_form(lobby: Control) -> bool:
 	lobby.get_node("%JoinButton").pressed.emit()
-	if not lobby.get_node("%JoinCode").is_visible_in_tree():
+	var field := lobby.get_node("%JoinCode") as LineEdit
+	if not field.is_visible_in_tree() or not field.is_editing() or not field.has_focus():
+		return false
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.keycode = KEY_A
+	key.unicode = 97
+	root.push_input(key)
+	if field.text.to_upper() != "A":
+		return false
+	lobby.get_node("%KeypadToggle").button_pressed = true
+	var keys := lobby.get_node("%Keypad")
+	for index in [1, 2, 24, 25, 26, 27]:
+		keys.get_child(index).pressed.emit()
+	if field.text != "ABC234":
+		return false
+	keys.get_child(32).pressed.emit()
+	if field.text != "ABC23":
+		return false
+	keys.get_child(33).pressed.emit()
+	lobby.get_node("%KeypadToggle").button_pressed = false
+	if not field.text.is_empty() or not field.is_editing():
 		return false
 	lobby.get_node("%JoinBackButton").pressed.emit()
 	return not lobby.get_node("%JoinCode").is_visible_in_tree()

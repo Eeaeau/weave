@@ -50,8 +50,24 @@ func _run() -> void:
 		if OnlineSession.state != "error" or GDSync.is_active():
 			_fail("Invalid code was not rejected before connecting")
 			return
-		_lobby.get_node("%JoinCode").text = " " + _join_code.to_lower() + " "
-		_lobby.get_node("%ConfirmJoinButton").pressed.emit()
+		var field := _lobby.get_node("%JoinCode") as LineEdit
+		field.select_all()
+		for character in _join_code.to_lower():
+			_type(character.to_upper().unicode_at(0), character.unicode_at(0))
+		if field.text.to_upper() != _join_code:
+			_fail("Lobby code did not accept typed letters and numbers")
+			return
+		_type(KEY_ENTER, 13)
+
+
+func _type(code: int, character: int) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.unicode = character
+	event.pressed = true
+	get_viewport().push_input(event)
+	event.pressed = false
+	get_viewport().push_input(event)
 
 
 func _observe() -> void:

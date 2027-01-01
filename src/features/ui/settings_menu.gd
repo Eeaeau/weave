@@ -22,6 +22,7 @@ var _dirty := false
 var _active_section := ""
 var _last_section := "General"
 
+@onready var auto_touch: CheckButton = $GeneralPage/Center/Menu/AutoTouch
 @onready var touch_controls: CheckButton = $GeneralPage/Center/Menu/TouchControls
 @onready var web_motion: CheckButton = $GeneralPage/Center/Menu/WebMotion
 @onready var simple_legs: CheckButton = $GeneralPage/Center/Menu/SimpleLegs
@@ -42,9 +43,11 @@ func _ready() -> void:
 	hints_check.set_pressed_no_signal(_config.get_value("general", "show_hints", true))
 	web_motion.set_pressed_no_signal(_config.get_value("general", "web_motion", true))
 	simple_legs.set_pressed_no_signal(_config.get_value("general", "simple_legs", false))
-	var mobile := OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
-	touch_controls.set_pressed_no_signal(_config.get_value("general", "touch", mobile))
-	touch_controls.toggled.connect(func(_enabled: bool) -> void: _dirty = true)
+	auto_touch.set_pressed_no_signal(_config.get_value("general", "touch_auto", true))
+	var manual: bool = _config.get_value("general", "touch", false)
+	touch_controls.set_pressed_no_signal(prefers_touch() if auto_touch.button_pressed else manual)
+	auto_touch.toggled.connect(_on_auto_touch)
+	touch_controls.toggled.connect(_on_touch_changed)
 	web_motion.toggled.connect(_on_motion_toggled)
 	simple_legs.toggled.connect(_on_motion_toggled)
 	_load_volume("Master", master_slider)
@@ -125,6 +128,28 @@ func _show_hub() -> void:
 	$AudioPage.visible = false
 	$Hub.visible = true
 	$Hub/Center/Menu.get_node(_last_section + "Button").grab_focus()
+
+
+static func prefers_touch() -> bool:
+	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		return true
+	if OS.has_feature("web"):
+		return JavaScriptBridge.eval("window.matchMedia('(pointer: coarse)').matches") == true
+	return DisplayServer.is_touchscreen_available()
+
+
+func _on_auto_touch(enabled: bool) -> void:
+	_dirty = true
+	if enabled:
+		var detected := prefers_touch()
+		touch_controls.set_pressed_no_signal(detected)
+		touch_controls.toggled.emit(detected)
+
+
+func _on_touch_changed(enabled: bool) -> void:
+	_dirty = true
+	if auto_touch.button_pressed and enabled != prefers_touch():
+		auto_touch.set_pressed_no_signal(false)
 
 
 func _on_motion_toggled(_enabled: bool) -> void:
@@ -257,6 +282,7 @@ func _on_fps_limit_selected(index: int) -> void:
 
 
 func _save() -> void:
+	_config.set_value("general", "touch_auto", auto_touch.button_pressed)
 	_config.set_value("general", "touch", touch_controls.button_pressed)
 	_config.set_value("general", "web_motion", web_motion.button_pressed)
 	_config.set_value("general", "simple_legs", simple_legs.button_pressed)

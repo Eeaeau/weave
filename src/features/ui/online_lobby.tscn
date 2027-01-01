@@ -115,7 +115,25 @@ custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 placeholder_text = "Six-character lobby code"
 max_length = 16
+virtual_keyboard_enabled = true
+virtual_keyboard_type = 0
+select_all_on_focus = true
 alignment = 1
+
+[node name="KeypadToggle" type="Button" parent="JoinCenter/Menu"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 42)
+text = "Show keypad"
+toggle_mode = true
+
+[node name="Keypad" type="GridContainer" parent="JoinCenter/Menu"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+columns = 9
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
 
 [node name="ConfirmJoinButton" type="Button" parent="JoinCenter/Menu"]
 unique_name_in_owner = true

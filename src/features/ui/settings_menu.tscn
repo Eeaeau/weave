@@ -116,6 +116,10 @@ text = "Web physics and animations"
 layout_mode = 2
 text = "Simplified spider legs"
 
+[node name="AutoTouch" type="CheckButton" parent="GeneralPage/Center/Menu"]
+layout_mode = 2
+text = "Detect touch controls automatically"
+
 [node name="TouchControls" type="CheckButton" parent="GeneralPage/Center/Menu"]
 layout_mode = 2
 text = "Touch controls"

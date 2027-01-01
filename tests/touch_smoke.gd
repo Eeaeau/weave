@@ -13,6 +13,12 @@ func _run() -> void:
 	current_scene = arena
 	var pad := arena.hud.get_node("TouchControls")
 	var settings := arena.pause_settings
+	assert(settings.auto_touch.button_pressed)
+	assert(settings.touch_controls.button_pressed == SettingsMenu.prefers_touch())
+	settings.touch_controls.button_pressed = not SettingsMenu.prefers_touch()
+	assert(not settings.auto_touch.button_pressed)
+	settings.auto_touch.button_pressed = true
+	assert(settings.touch_controls.button_pressed == SettingsMenu.prefers_touch())
 	settings.touch_controls.button_pressed = true
 	await process_frame
 	assert(pad.visible and pad._buttons.has("skip"))
@@ -61,6 +67,7 @@ func _run() -> void:
 	await create_timer(0.6).timeout
 	var config := ConfigFile.new()
 	assert(config.load(path) == OK and not config.get_value("general", "touch", true))
+	assert(not config.get_value("general", "touch_auto", true))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("TOUCH PASS: multi-touch, wind, pause, launch, impact and settings")
 	quit()
